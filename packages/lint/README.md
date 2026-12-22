@@ -2,8 +2,8 @@
 
 [![npm version](https://img.shields.io/npm/v/@bassist/lint?color=f43f5e&label=npm)](https://www.npmjs.com/package/@bassist/lint)
 [![npm downloads](https://img.shields.io/npm/dy/@bassist/lint?color=f43f5e&label=downloads)](https://www.npmjs.com/package/@bassist/lint)
-[![Docs and demos](https://img.shields.io/static/v1?label=&message=docs%20%26%20demos&color=f43f5e)](https://github.com/chengpeiquan/bassist/tree/main/packages/lint)
-[![GitHub stars](https://img.shields.io/github/stars/chengpeiquan/bassist?style=social)](https://github.com/chengpeiquan/bassist)
+[![Docs and demos](https://img.shields.io/static/v1?label=&message=docs%20%26%20demos&color=f43f5e)](https://github.com/chengpeiquan/basslint/tree/main/packages/lint)
+[![GitHub stars](https://img.shields.io/github/stars/chengpeiquan/basslint?style=social)](https://github.com/chengpeiquan/basslint)
 
 English | [简体中文](./README.zh-CN.md)
 
@@ -35,7 +35,7 @@ npm install -D @bassist/lint
 To add editable Oxlint and Oxfmt configs to an existing repository, run this from its root:
 
 ```sh
-npm create preset@latest -- apply . --from https://raw.githubusercontent.com/chengpeiquan/bassist/main/packages/lint/preset.json
+npm create preset@latest -- apply . --from https://raw.githubusercontent.com/chengpeiquan/basslint/main/packages/lint/preset.json
 npx basslint
 ```
 
@@ -141,6 +141,109 @@ export default {
 }
 ```
 
+### Tailwind CSS Checks and Sorting (Opt-in)
+
+For Tailwind CSS 4.x starting with 4.1.17, pass the CSS entry point that loads both `@import 'tailwindcss'` and your project theme to `tailwindcss()`. Passing only a component library's theme file can cause false positives for built-in classes like `text-sm`. `@bassist/lint` includes `eslint-plugin-better-tailwindcss`, so you don't need to install the plugin separately.
+
+On Node.js 22.18 or later, create `tailwind.lint.mts` in the project root to share the settings between both tools:
+
+```js
+import { tailwindcss } from '@bassist/lint/tailwindcss'
+
+export default tailwindcss({
+  entryPoint: './src/styles/globals.css',
+  whitelist: ['app-shell'],
+})
+```
+
+The optional `whitelist` skips exact matches only for the unknown class check. Oxlint still checks for conflicting, duplicate, and deprecated classes. Oxfmt handles sorting, including classes in `cn`, `clsx`, and `cva` calls.
+
+```js
+// oxlint.config.mts
+import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default {
+  ...preset,
+  ...tw.oxlint,
+  rules: { ...preset.rules, ...tw.oxlint.rules },
+}
+```
+
+```js
+// oxfmt.config.mts
+import preset from '@bassist/lint/oxfmt' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default { ...preset, ...tw.oxfmt }
+```
+
+If you use the structure preset, merge `jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins]` and keep `structure.overrides` and `...structure.rules`. Merge existing `settings` with `tw.oxlint.settings` as well.
+
+### Project Structure Rules (Opt-in)
+
+The default preset skips project structure checks. On Node.js 22.18 or later, merge the two presets in `oxlint.config.mts` to add these checks:
+
+```js
+import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
+
+export default {
+  ...preset,
+  ...structure,
+  rules: { ...preset.rules, ...structure.rules },
+}
+```
+
+Both presets skip line limits and layering checks (including strict mode) for `*.test.*`, `*.spec.*`, and files under `test/`, `tests/`, `__test__/`, or `__tests__/`. Function style checks still apply. If your project defines `overrides`, put `...structure.overrides` first in that array.
+
+On Node.js 20.19 or 22.12–22.17, Oxlint cannot load `.mts` directly. Use `.oxlintrc.json` in the project root instead:
+
+```json
+{
+  "extends": [
+    "./node_modules/@bassist/lint/presets/oxlint.json",
+    "./node_modules/@bassist/lint/presets/structure.json"
+  ]
+}
+```
+
+The following rules default to `error`. To keep the same thresholds but report only warnings, import `@bassist/lint/structure/warn` instead (in JSON configs, replace `structure.json` with `structure-warn.json`).
+
+- `bassist/no-unlayered-large-file` suggests what to split out and where to move it when a file exceeds `maxLines` (default: 300) and contains multiple components or a component alongside hooks or utility functions.
+- `bassist/no-flat-directory` checks directories with more than `max` source files (default: 8) of mixed kinds. It reports a misplaced file when the file reaches `fileLines` (default: 100) or the directory reaches `directoryLines` (default: 400). Files below `minLines` (default: 60) always count toward both directory totals but never trigger this rule themselves. Line counts exclude blank and comment-only lines. The rule counts only direct children and skips `index.*`, tests, declarations, and files that only export types or constants. Set `ignore` to a list of exact filenames.
+- `max-lines-per-function` is an Oxlint rule that limits each function to 150 lines. Both line limits exclude blank and comment-only lines.
+- `func-style` requires function expressions, including for named exports. Prefer arrow functions such as `const double = (value) => value * 2`.
+- `prefer-arrow-callback` prefers arrow functions for callbacks and allows regular functions that rely on a dynamic `this`.
+
+Directory checks prefer the default export, then a named export or alias matching the filename, then components, hooks, and utility functions in that order. For example, `use-badge.tsx` exporting both `Badge` and `useBadge` counts as a hook. The plugin also recognizes compound components built from local components using object literals or `Object.assign`. It estimates sibling file types from filenames and source patterns.
+
+Both directory rules use the closest recognized directory and accept a leading `-` in route folders such as `-components/` and `-hooks/`. Use `aliases` to extend these defaults:
+
+- Components: `components`, `modals`, `dialogs`, `widgets`, `ui`.
+- Hooks: `hooks`, `composables`.
+- Utilities: `utils`, `helpers`.
+
+`bassist/no-flat-directory` allows domain-specific grouping under `store`, `stores`, `query`, `queries`, `models`, `services`, `config`, and `i18n`. For example, `stores/global` skips the flat check, while `stores/components` follows the component rules. Use `ignoreDirectories` to skip entire subtrees by exact directory name. File size and function checks still apply.
+
+Enable `bassist/layer-directory` separately to enforce layers even in small or domain-specific directories. In strict mode, `layers` replaces the default names for each specified type. This example adds `panels` as a component directory and skips `adapters` and two route files for the flat check. It also sets the strict utility directory to `lib`:
+
+```json
+{
+  "bassist/layer-directory": ["warn", { "layers": { "util": "lib" } }],
+  "bassist/no-flat-directory": [
+    "error",
+    {
+      "aliases": { "component": ["panels"] },
+      "ignoreDirectories": ["adapters"],
+      "ignore": ["page.tsx", "layout.tsx"]
+    }
+  ]
+}
+```
+
+Oxlint's `jsPlugins` support is still in alpha. Both the CLI and the Oxc VS Code extension display plugin errors and warnings. If the editor cannot find Oxlint, install `oxlint` in the project and restart the Oxlint server.
+
 ## License
 
-[MIT](https://github.com/chengpeiquan/bassist/blob/main/LICENSE) © 2022-PRESENT [chengpeiquan](https://github.com/chengpeiquan)
+[MIT](https://github.com/chengpeiquan/basslint/blob/main/LICENSE) © 2022-PRESENT [chengpeiquan](https://github.com/chengpeiquan)

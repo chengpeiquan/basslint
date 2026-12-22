@@ -1,0 +1,17 @@
+{
+  "name": "basslint-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "build": "pnpm --filter @bassist/lint run build",
+    "lint": "pnpm build && basslint && cargo fmt --all --check",
+    "test": "pnpm test:native && pnpm test:cli",
+    "test:native": "cargo test --workspace --locked",
+    "test:cli": "pnpm --filter @bassist/lint run test:cli",
+    "pack:lint": "pnpm build && pnpm --filter @bassist/lint pack --pack-destination dist"
+  },
+  "devDependencies": {
+    "@bassist/lint": "workspace:*"
+  }
+}

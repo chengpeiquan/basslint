@@ -26,7 +26,7 @@ const extensions = [
   'markdown',
 ]
 
-function run(command, args) {
+const run = (command, args) => {
   const env = { ...process.env }
   if (command === process.execPath && args[0] === toolEntry('oxlint')) {
     const backend = createRequire(
@@ -45,12 +45,12 @@ function run(command, args) {
   return result.status ?? 1
 }
 
-function toolEntry(tool) {
+const toolEntry = (tool) => {
   const manifest = require.resolve(`${tool}/package.json`)
   return resolve(dirname(manifest), require(manifest).bin[tool])
 }
 
-function projectConfig(tool) {
+const projectConfig = (tool) => {
   const configNames = [
     `.${tool}rc.json`,
     `.${tool}rc.jsonc`,
@@ -61,7 +61,7 @@ function projectConfig(tool) {
   return configNames.find((name) => existsSync(name))
 }
 
-function oxc(tool, options, files) {
+const oxc = (tool, options, files) => {
   const config = projectConfig(tool)
     ? []
     : ['-c', require.resolve(`@bassist/lint/${tool}`)]
@@ -73,7 +73,7 @@ function oxc(tool, options, files) {
   ])
 }
 
-function lintScripts(files, flags) {
+const lintScripts = (files, flags) => {
   const args = flags.fix ? ['--fix'] : []
   const lint = () => oxc('oxlint', args, files)
   if (flags['type-aware']) {
@@ -123,7 +123,7 @@ function lintScripts(files, flags) {
   return lint()
 }
 
-async function main() {
+const main = async () => {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {

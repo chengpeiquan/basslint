@@ -3,18 +3,19 @@
   "version": "0.1.0",
   "description": "One command for linting and formatting JavaScript, TypeScript, JSON, JSONC, and Markdown.",
   "keywords": ["basslint", "oxlint", "oxfmt", "jsonc", "markdown"],
-  "homepage": "https://github.com/chengpeiquan/bassist/tree/main/packages/lint",
+  "homepage": "https://github.com/chengpeiquan/basslint",
   "license": "MIT",
   "author": "chengpeiquan <chengpeiquan@chengpeiquan.com>",
   "repository": {
     "type": "git",
-    "url": "https://github.com/chengpeiquan/bassist",
+    "url": "git+https://github.com/chengpeiquan/basslint.git",
     "directory": "packages/lint"
   },
   "type": "module",
   "files": [
     "bin",
     "native",
+    "plugins",
     "presets"
   ],
   "engines": {
@@ -28,20 +29,39 @@
     "./oxfmt": {
       "types": "./presets/oxfmt.d.ts",
       "default": "./presets/oxfmt.json"
+    },
+    "./plugin": "./plugins/structure.mjs",
+    "./structure": {
+      "types": "./presets/structure.d.ts",
+      "default": "./presets/structure.json"
+    },
+    "./structure/warn": {
+      "types": "./presets/structure-warn.d.ts",
+      "default": "./presets/structure-warn.json"
+    },
+    "./tailwindcss": {
+      "types": "./presets/tailwindcss.d.ts",
+      "default": "./presets/tailwindcss.mjs"
     }
   },
   "dependencies": {
+    "eslint-plugin-better-tailwindcss": "4.10.0",
     "globby": "16.2.4",
+    "js-tokens": "9.0.1",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009"
+  },
+  "devDependencies": {
+    "tailwindcss": "4.3.3"
   },
   "bin": {
     "basslint": "./bin/basslint.mjs"
   },
   "scripts": {
-    "build": "pnpm run build:native",
+    "build": "pnpm run build:native && node scripts/build-structure-warn.mjs",
     "build:native": "cargo build --locked --release --manifest-path ../../crates/basslint/Cargo.toml && node scripts/stage-native.mjs",
+    "prepack": "node scripts/build-structure-warn.mjs",
     "test:native": "cargo test --locked --manifest-path ../../crates/basslint/Cargo.toml",
     "test:cli": "pnpm run build:native && node --test test/cli.test.mjs"
   }

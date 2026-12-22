@@ -2,8 +2,8 @@
 
 [![npm 版本](https://img.shields.io/npm/v/@bassist/lint?color=f43f5e&label=npm)](https://www.npmjs.com/package/@bassist/lint)
 [![npm 下载量](https://img.shields.io/npm/dy/@bassist/lint?color=f43f5e&label=downloads)](https://www.npmjs.com/package/@bassist/lint)
-[![文档和示例](https://img.shields.io/static/v1?label=&message=docs%20%26%20demos&color=f43f5e)](https://github.com/chengpeiquan/bassist/tree/main/packages/lint)
-[![GitHub stars](https://img.shields.io/github/stars/chengpeiquan/bassist?style=social)](https://github.com/chengpeiquan/bassist)
+[![文档和示例](https://img.shields.io/static/v1?label=&message=docs%20%26%20demos&color=f43f5e)](https://github.com/chengpeiquan/basslint/tree/main/packages/lint)
+[![GitHub stars](https://img.shields.io/github/stars/chengpeiquan/basslint?style=social)](https://github.com/chengpeiquan/basslint)
 
 [English](./README.md) | 简体中文
 
@@ -35,7 +35,7 @@ npm install -D @bassist/lint
 要在现有仓库中添加可自定义的 Oxlint 和 Oxfmt 配置，在仓库根目录运行：
 
 ```sh
-npm create preset@latest -- apply . --from https://raw.githubusercontent.com/chengpeiquan/bassist/main/packages/lint/preset.json
+npm create preset@latest -- apply . --from https://raw.githubusercontent.com/chengpeiquan/basslint/main/packages/lint/preset.json
 npx basslint
 ```
 
@@ -141,6 +141,109 @@ export default {
 }
 ```
 
+### Tailwind CSS 检查与排序（按需启用）
+
+使用 Tailwind CSS 4.1.17 或更高的 4.x 版本时，把包含 `@import 'tailwindcss'` 和项目主题的完整 CSS 入口传给 `tailwindcss()`。如果只传入组件库的主题文件，`text-sm` 等内置类名也可能被误报。`@bassist/lint` 已包含 `eslint-plugin-better-tailwindcss`，项目无需单独安装该插件。
+
+使用 Node.js 22.18 或更高版本时，在项目根目录创建 `tailwind.lint.mts`，供两个工具共用：
+
+```js
+import { tailwindcss } from '@bassist/lint/tailwindcss'
+
+export default tailwindcss({
+  entryPoint: './src/styles/globals.css',
+  whitelist: ['app-shell'],
+})
+```
+
+`whitelist` 可省略。它只让未知类名检查跳过完全匹配的类名。Oxlint 仍会检查冲突、重复和废弃的类名。Oxfmt 负责排序，默认识别 `cn`、`clsx` 和 `cva` 调用。
+
+```js
+// oxlint.config.mts
+import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default {
+  ...preset,
+  ...tw.oxlint,
+  rules: { ...preset.rules, ...tw.oxlint.rules },
+}
+```
+
+```js
+// oxfmt.config.mts
+import preset from '@bassist/lint/oxfmt' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default { ...preset, ...tw.oxfmt }
+```
+
+如果已启用工程结构规则，请合并 `jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins]`，并保留 `structure.overrides` 和 `...structure.rules`。已有的 `settings` 也需与 `tw.oxlint.settings` 合并。
+
+### 工程结构规则（按需启用）
+
+默认预设不检查工程分层。使用 Node.js 22.18 或更高版本时，在 `oxlint.config.mts` 中合并两份预设即可启用：
+
+```js
+import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
+
+export default {
+  ...preset,
+  ...structure,
+  rules: { ...preset.rules, ...structure.rules },
+}
+```
+
+两种预设都对 `*.test.*`、`*.spec.*` 以及 `test/`、`tests/`、`__test__/`、`__tests__/` 下的文件跳过行数和分层检查（包括严格模式），保留函数写法检查。如果项目已有 `overrides`，请将 `...structure.overrides` 放在数组开头。
+
+在 Node.js 20.19 或 22.12–22.17 上，Oxlint 无法直接加载 `.mts`。请改用项目根目录的 `.oxlintrc.json`：
+
+```json
+{
+  "extends": [
+    "./node_modules/@bassist/lint/presets/oxlint.json",
+    "./node_modules/@bassist/lint/presets/structure.json"
+  ]
+}
+```
+
+以下规则默认设为 `error`。若希望全部改为警告，将导入路径换成 `@bassist/lint/structure/warn`（JSON 配置中将 `structure.json` 换成 `structure-warn.json`），阈值不变。
+
+- `bassist/no-unlayered-large-file`：文件超过 `maxLines`（默认 300 行），并且包含多个组件，或同时包含组件和 Hook 或工具函数时，提示可拆分的内容和目标目录。
+- `bassist/no-flat-directory`：同一目录下平铺的源码文件超过 `max`（默认 8 个）且混有多种类型时，检查未分层的文件。单个文件达到 `fileLines`（默认 100 行）或目录累计达到 `directoryLines`（默认 400 行）就会报错。少于 `minLines`（默认 60 行）的文件始终豁免，但计入目录总数和总行数。行数不含空行和纯注释行。只统计直接子文件，跳过 `index.*`、测试文件、声明文件、纯类型和常量文件。`ignore` 接受要跳过的完整文件名。
+- `max-lines-per-function`：Oxlint 内置规则，单个函数最多 150 行。两项行数检查都跳过空行和纯注释行。
+- `func-style`：普通函数和具名导出使用函数表达式，推荐写成 `const double = (value) => value * 2`。
+- `prefer-arrow-callback`：回调优先使用箭头函数。依赖动态 `this` 的回调可以保留普通函数。
+
+目录检查优先采用默认导出，其次采用与文件名匹配的具名导出（含别名），最后按组件、Hook、工具函数的顺序选择。例如，`use-badge.tsx` 同时导出 `Badge` 和 `useBadge` 时，按 Hook 检查。插件也能识别由本地组件组成的对象和 `Object.assign` 形式的复合组件。同目录其他文件的类型由文件名和源码特征估算。
+
+两条目录规则都按最近的可识别目录判断归属，并支持路由目录的 `-` 前缀，如 `-components/` 和 `-hooks/`。可用 `aliases` 补充以下默认目录：
+
+- 组件：`components`、`modals`、`dialogs`、`widgets`、`ui`。
+- Hook：`hooks`、`composables`。
+- 工具函数：`utils`、`helpers`。
+
+`bassist/no-flat-directory` 允许在 `store`、`stores`、`query`、`queries`、`models`、`services`、`config`、`i18n` 下按业务组织代码。例如，`stores/global` 跳过平铺检查，`stores/components` 按组件目录检查。`ignoreDirectories` 按完整目录名跳过指定目录及其子目录。大文件和函数检查仍然生效。
+
+如需在小目录和业务目录中也强制分层，可单独开启 `bassist/layer-directory`。严格模式的 `layers` 会替换对应类型的默认目录。以下示例为平铺检查增加 `panels` 组件目录，跳过 `adapters` 和两个路由文件，并将严格模式的工具函数目录改为 `lib`：
+
+```json
+{
+  "bassist/layer-directory": ["warn", { "layers": { "util": "lib" } }],
+  "bassist/no-flat-directory": [
+    "error",
+    {
+      "aliases": { "component": ["panels"] },
+      "ignoreDirectories": ["adapters"],
+      "ignore": ["page.tsx", "layout.tsx"]
+    }
+  ]
+}
+```
+
+Oxlint 的 `jsPlugins` 仍处于 alpha 阶段。CLI 和 Oxc 的 VS Code 扩展都能显示插件报告的错误和警告。如果编辑器找不到 Oxlint，请在项目中安装 `oxlint` 并重启 Oxlint 服务。
+
 ## 许可证
 
-[MIT](https://github.com/chengpeiquan/bassist/blob/main/LICENSE) © 2022-PRESENT [chengpeiquan](https://github.com/chengpeiquan)
+[MIT](https://github.com/chengpeiquan/basslint/blob/main/LICENSE) © 2022-PRESENT [chengpeiquan](https://github.com/chengpeiquan)

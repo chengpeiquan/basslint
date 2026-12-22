@@ -1,0 +1,31 @@
+{
+  "jsPlugins": ["@bassist/lint/plugin"],
+  "overrides": [
+    {
+      "files": [
+        "**/*.{test,spec}.*",
+        "**/{__test__,__tests__,test,tests}/**/*"
+      ],
+      "rules": {
+        "bassist/layer-directory": "off",
+        "bassist/no-flat-directory": "off",
+        "bassist/no-unlayered-large-file": "off",
+        "max-lines-per-function": "off"
+      }
+    }
+  ],
+  "rules": {
+    "bassist/no-flat-directory": "error",
+    "bassist/no-unlayered-large-file": "error",
+    "func-style": [
+      "error",
+      "expression",
+      { "overrides": { "namedExports": "expression" } }
+    ],
+    "max-lines-per-function": [
+      "error",
+      { "max": 150, "skipBlankLines": true, "skipComments": true }
+    ],
+    "prefer-arrow-callback": "error"
+  }
+}
