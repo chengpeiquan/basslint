@@ -595,6 +595,30 @@ void test('checks mixed files without writing and fixes them idempotently', (con
   assert.equal(project.run().code, 0)
 })
 
+void test('uses JavaScript project configs for lint, type-aware overrides and format', (context) => {
+  const project = fixture(context)
+  project.write('tsconfig.json', '{"compilerOptions":{"strict":true}}')
+  project.write(
+    'oxlint.config.mjs',
+    `export default { options: { typeAware: true }, plugins: ['typescript'], rules: { 'typescript/no-floating-promises': 'error', 'no-console': 'error' } }`,
+  )
+  project.write(
+    'oxfmt.config.mjs',
+    `export default { semi: false, singleQuote: true }`,
+  )
+  project.write('check.ts', 'console.log("check");\nPromise.resolve(1);\n')
+  const check = project.run('check.ts')
+  assert.match(check.output, /no-console/)
+  assert.match(check.output, /no-floating-promises/)
+  const disabled = project.run('--no-type-aware', 'check.ts')
+  assert.match(disabled.output, /no-console/)
+  assert.doesNotMatch(disabled.output, /no-floating-promises/)
+  project.write('check.ts', 'export const name = "check";\n')
+  const fix = project.run('--fix', 'check.ts')
+  assert.equal(fix.code, 0, fix.output)
+  assert.equal(project.read('check.ts'), "export const name = 'check'\n")
+})
+
 void test('honors project config and reports type-aware rules', (context) => {
   const project = fixture(context)
   project.write(

@@ -9,7 +9,7 @@
     "test": "pnpm test:native && pnpm test:cli",
     "test:native": "cargo test --workspace --locked",
     "test:cli": "pnpm --filter @bassist/lint run test:cli",
-    "pack:lint": "pnpm build && pnpm --filter @bassist/lint pack --pack-destination dist"
+    "pack:lint": "pnpm build && node scripts/pack.mjs local"
   },
   "devDependencies": {
     "@bassist/lint": "workspace:*"

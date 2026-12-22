@@ -4,7 +4,7 @@ import { existsSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { delimiter, dirname, extname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { nativeChecker } from './native.mjs'
 import { parseArgs } from 'node:util'
 import { convertPathToPattern, globby } from 'globby'
 
@@ -61,13 +61,16 @@ const projectConfig = (tool) => {
   return configNames.find((name) => existsSync(name))
 }
 
-const oxc = (tool, options, files) => {
+const configArgs = (tool) => {
   const config = projectConfig(tool)
-    ? []
-    : ['-c', require.resolve(`@bassist/lint/${tool}`)]
+  if (!config) return ['-c', require.resolve(`@bassist/lint/${tool}`)]
+  return /\.[cm]?js$/.test(config) ? ['-c', resolve(config)] : []
+}
+
+const oxc = (tool, options, files) => {
   return run(process.execPath, [
     toolEntry(tool),
-    ...config,
+    ...configArgs(tool),
     ...options,
     ...files,
   ])
@@ -88,7 +91,7 @@ const lintScripts = (files, flags) => {
   if ((auto || disable) && config) {
     const printed = spawnSync(
       process.execPath,
-      [toolEntry('oxlint'), '--print-config'],
+      [toolEntry('oxlint'), ...configArgs('oxlint'), '--print-config'],
       { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
     )
     if (printed.error) throw printed.error
@@ -161,6 +164,7 @@ const main = async () => {
   })
   const scripts = files.filter((file) => source.test(file))
   const documents = files.filter((file) => content.test(file))
+  const binary = documents.length ? nativeChecker() : null
   let status = 0
   if (scripts.length) {
     status = lintScripts(scripts, values)
@@ -169,13 +173,7 @@ const main = async () => {
       oxc('oxfmt', [values.fix ? '--write' : '--check'], scripts),
     )
   }
-  if (documents.length) {
-    const name = process.platform === 'win32' ? 'basslint.exe' : 'basslint'
-    const binary = fileURLToPath(new URL(`../native/${name}`, import.meta.url))
-    if (!existsSync(binary))
-      throw new Error(
-        `No basslint checker for ${process.platform}-${process.arch}. The installed package includes the checker from its build platform. In this repository, run pnpm --filter @bassist/lint build.`,
-      )
+  if (binary) {
     status = Math.max(
       status,
       run(binary, values.fix ? ['--fix', ...documents] : documents),
