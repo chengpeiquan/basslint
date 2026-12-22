@@ -178,10 +178,13 @@ void test('opts into large file errors and excludes blank and comment lines', (c
   assert.equal(check.code, 1, check.output)
   assert.match(
     check.output,
-    /Large\.tsx.*error.*no-unlayered-large-file.*301 lines with 2 components, 1 hook, 1 utility function/,
+    /(?=.*Large\.tsx)(?=.*error).*no-unlayered-large-file.*301 lines with 2 components, 1 hook, 1 utility function/,
   )
   assert.equal(check.output.match(/no-unlayered-large-file/g)?.length, 1)
-  assert.match(check.output, /Single\.tsx.*error.*max-lines-per-function/)
+  assert.match(
+    check.output,
+    /(?=.*Single\.tsx)(?=.*error).*max-lines-per-function/,
+  )
   assert.doesNotMatch(check.output, /layer-directory/)
 })
 
