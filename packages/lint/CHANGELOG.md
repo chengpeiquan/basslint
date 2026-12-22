@@ -1,3 +1,12 @@
+# 0.2.0 (2026-12-22)
+
+- test(cli): accept both GitHub annotations and terminal diagnostics (06e9035)
+- ci(release): verify eight platform packages before manual npm trusted publishing (9ce4947)
+- feat(cli): resolve JavaScript configs and select platform-specific native packages (c74f557)
+- feat(lint): establish standalone workspace with structure and Tailwind presets (bc84d2e)
+- feat(lint): add a preset for existing projects (8acecd8)
+- docs(lint): refine README clarity and tool selection guide (5042c0e)
+
 # 0.1.0 (2026-12-09)
 
 ### Features
