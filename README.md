@@ -11,6 +11,6 @@ npx basslint
 
 Run `npx basslint --fix` to apply fixes, or pass paths such as `npx basslint src README.md` to check specific files.
 
-[CLI and configuration](./packages/lint/README.md) · [Project structure](./packages/lint/README.md#project-structure-rules-opt-in) · [Tailwind CSS](./packages/lint/README.md#tailwind-css-checks-and-sorting-opt-in) · [Changelog](./packages/lint/CHANGELOG.md)
+[CLI and configuration](./packages/lint/README.md) · [Project structure](./packages/lint/README.md#project-structure-rules) · [Tailwind CSS](./packages/lint/README.md#tailwind-css-checks-and-sorting-opt-in) · [Changelog](./packages/lint/CHANGELOG.md)
 
 [MIT](./LICENSE)

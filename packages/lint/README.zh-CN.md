@@ -32,7 +32,7 @@
 npm install -D @bassist/lint
 ```
 
-要在现有仓库中添加可自定义的 Oxlint 和 Oxfmt 配置，在仓库根目录运行：
+在项目根目录运行以下命令，生成可自定义的 Oxlint 和 Oxfmt 配置。模板需要 `@bassist/lint` 0.2.0 或更高版本，默认启用[工程结构规则](#工程结构规则)，违规时按 `error` 处理。使用 Node.js 20.19 或 22.12–22.17 时，请先将生成的两个 `.mts` 文件改为 `.mjs` 后缀，再运行 `basslint`。
 
 ```sh
 npm create preset@latest -- apply . --from https://raw.githubusercontent.com/chengpeiquan/basslint/main/packages/lint/preset.json
@@ -114,16 +114,19 @@ public/generated/**/*.json
 
 如果项目根目录已有 Oxlint 配置（`.oxlintrc.json(c)` 或 `oxlint.config.{ts,mts,cts,js,mjs,cjs}`）或 Oxfmt 配置（`.oxfmtrc.json(c)` 或 `oxfmt.config.{ts,mts,cts,js,mjs,cjs}`），对应工具会自动使用项目配置。
 
-如需在默认规则基础上补充项目规则，可在 `oxlint.config.mts` 中导入内置预设：
+如需在模板生成的 Oxlint 配置中补充项目规则，可在 `rules` 中追加：
 
 ```js
 // oxlint.config.mts
 import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
 
 export default {
   ...preset,
+  ...structure,
   rules: {
     ...preset.rules,
+    ...structure.rules,
     'typescript/no-floating-promises': 'error',
   },
 }
@@ -161,12 +164,15 @@ export default tailwindcss({
 ```js
 // oxlint.config.mts
 import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
 import tw from './tailwind.lint.mts'
 
 export default {
   ...preset,
+  ...structure,
   ...tw.oxlint,
-  rules: { ...preset.rules, ...tw.oxlint.rules },
+  jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins],
+  rules: { ...preset.rules, ...structure.rules, ...tw.oxlint.rules },
 }
 ```
 
@@ -178,11 +184,11 @@ import tw from './tailwind.lint.mts'
 export default { ...preset, ...tw.oxfmt }
 ```
 
-如果已启用工程结构规则，请合并 `jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins]`，并保留 `structure.overrides` 和 `...structure.rules`。已有的 `settings` 也需与 `tw.oxlint.settings` 合并。
+如果项目已有 `settings`，请将其与 `tw.oxlint.settings` 合并。
 
-### 工程结构规则（按需启用）
+### 工程结构规则
 
-默认预设不检查工程分层。使用 Node.js 22.18 或更高版本时，在 `oxlint.config.mts` 中合并两份预设即可启用：
+`apply` 模板已合并基础预设和工程结构预设。没有项目配置时，`basslint` 仍只使用基础预设。已有配置的项目可按以下方式合并：
 
 ```js
 import preset from '@bassist/lint/oxlint' with { type: 'json' }

@@ -32,7 +32,7 @@ Requires Node.js `^20.19.0 || >=22.12.0`. Oxlint, Oxfmt, `oxlint-tsgolint`, and 
 npm install -D @bassist/lint
 ```
 
-To add editable Oxlint and Oxfmt configs to an existing repository, run this from its root:
+To add editable Oxlint and Oxfmt configs, run this from the project root. The template requires `@bassist/lint` 0.2.0 or later and enables [project structure rules](#project-structure-rules) as errors. On Node.js 20.19 or 22.12–22.17, rename both generated `.mts` files to `.mjs` before running `basslint`.
 
 ```sh
 npm create preset@latest -- apply . --from https://raw.githubusercontent.com/chengpeiquan/basslint/main/packages/lint/preset.json
@@ -114,16 +114,19 @@ When no project config is present, `basslint` uses the bundled presets:
 
 If the project root already has an Oxlint config (`.oxlintrc.json(c)` or `oxlint.config.{ts,mts,cts,js,mjs,cjs}`) or an Oxfmt config (`.oxfmtrc.json(c)` or `oxfmt.config.{ts,mts,cts,js,mjs,cjs}`), the corresponding tool picks up the project config automatically.
 
-To extend the bundled Oxlint preset with project-specific rules:
+To add a project-specific rule to the generated Oxlint config:
 
 ```js
 // oxlint.config.mts
 import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
 
 export default {
   ...preset,
+  ...structure,
   rules: {
     ...preset.rules,
+    ...structure.rules,
     'typescript/no-floating-promises': 'error',
   },
 }
@@ -161,12 +164,15 @@ The optional `whitelist` skips exact matches only for the unknown class check. O
 ```js
 // oxlint.config.mts
 import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
 import tw from './tailwind.lint.mts'
 
 export default {
   ...preset,
+  ...structure,
   ...tw.oxlint,
-  rules: { ...preset.rules, ...tw.oxlint.rules },
+  jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins],
+  rules: { ...preset.rules, ...structure.rules, ...tw.oxlint.rules },
 }
 ```
 
@@ -178,11 +184,11 @@ import tw from './tailwind.lint.mts'
 export default { ...preset, ...tw.oxfmt }
 ```
 
-If you use the structure preset, merge `jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins]` and keep `structure.overrides` and `...structure.rules`. Merge existing `settings` with `tw.oxlint.settings` as well.
+If your project already defines `settings`, merge them with `tw.oxlint.settings`.
 
-### Project Structure Rules (Opt-in)
+### Project Structure Rules
 
-The default preset skips project structure checks. On Node.js 22.18 or later, merge the two presets in `oxlint.config.mts` to add these checks:
+The `apply` template combines the base and structure presets. Running `basslint` without a project config still uses the base preset alone. To update an existing config, merge the presets as shown here:
 
 ```js
 import preset from '@bassist/lint/oxlint' with { type: 'json' }

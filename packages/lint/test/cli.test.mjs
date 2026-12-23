@@ -78,6 +78,32 @@ const linkLint = (project) => {
   )
 }
 
+void test('apply template enables structure errors and keeps test overrides', (context) => {
+  const project = fixture(context)
+  linkLint(project)
+  const template = readFileSync(
+    new URL('../template/oxlint.config.mts', import.meta.url),
+    'utf8',
+  )
+  project.write(
+    supportsTsConfig ? 'oxlint.config.mts' : 'oxlint.config.mjs',
+    template,
+  )
+  const source = `export const Card = () => <div />\nexport const useCount = () => {\n${'  void 0\n'.repeat(300)}  return 1\n}\n`
+  project.write('Card.tsx', source)
+  project.write('Card.test.tsx', source)
+  const check = project.run('Card.tsx')
+  assert.equal(check.code, 1, check.output)
+  assert.match(check.output, /error.*no-unlayered-large-file/)
+  assert.match(check.output, /error.*max-lines-per-function/)
+  const tests = project.run('Card.test.tsx')
+  assert.equal(tests.code, 0, tests.output)
+  assert.doesNotMatch(
+    tests.output,
+    /no-unlayered-large-file|max-lines-per-function/,
+  )
+})
+
 const enableStructure = (project, rules = {}, severity = 'error') => {
   linkLint(project)
   if (supportsTsConfig) {
