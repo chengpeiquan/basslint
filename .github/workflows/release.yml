@@ -20,6 +20,10 @@ on:
         type: boolean
         default: true
         required: true
+      resume_run:
+        description: Reuse audited artifacts from a failed standalone publish run
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -41,6 +45,9 @@ jobs:
   prepare:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
     steps:
@@ -54,7 +61,20 @@ jobs:
           package-manager-cache: false
       - id: targets
         run: node scripts/prepare.mjs
-      - if: inputs.target == 'lint'
+      - if: inputs.resume_run != ''
+        run: node scripts/check-resume.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME_RUN: ${{ inputs.resume_run }}
+      - if: inputs.resume_run != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.resume_run }}
+          pattern: npm-*
+          merge-multiple: true
+          path: dist/release
+      - if: inputs.target == 'lint' && inputs.resume_run == ''
         run: node scripts/pack.mjs main "$VERSION"
       - if: inputs.target == 'lint-vite-plus'
         run: node scripts/pack.mjs vite-plus "$VERSION"
@@ -67,7 +87,7 @@ jobs:
 
   build:
     needs: prepare
-    if: inputs.target == 'lint'
+    if: inputs.target == 'lint' && inputs.resume_run == ''
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -115,7 +135,9 @@ jobs:
     needs: [prepare, verify, build]
     if: >-
       !cancelled() && needs.prepare.result == 'success' &&
-      ((inputs.target == 'lint' && needs.verify.result == 'success' && needs.build.result == 'success') ||
+      ((inputs.target == 'lint' && needs.verify.result == 'success' &&
+        ((inputs.resume_run == '' && needs.build.result == 'success') ||
+         (inputs.resume_run != '' && needs.build.result == 'skipped'))) ||
        (inputs.target == 'lint-vite-plus' && needs.verify.result == 'skipped' && needs.build.result == 'skipped'))
     runs-on: ubuntu-24.04
     steps:
@@ -144,7 +166,7 @@ jobs:
     needs: audit
     environment: npm
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write

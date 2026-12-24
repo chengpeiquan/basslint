@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { setTimeout as delay } from 'node:timers/promises'
+import { publishInOrder } from './registry.mjs'
 import vitePlus from '../packages/lint-vite-plus/package.json' with { type: 'json' }
 import { platforms } from './platforms.mjs'
 import { releaseTarget } from './release-target.mjs'
@@ -91,16 +91,7 @@ const alreadyPublished = async ({ name, integrity }) => {
   return true
 }
 
-const archives = packages.map(inspect)
-for (const item of archives) {
-  if (mode === '--dry-run') {
-    console.log(`Verified ${item.name}@${version} ${item.integrity}`)
-    continue
-  }
-  if (await alreadyPublished(item)) {
-    console.log(`Skipping identical ${item.name}@${version}`)
-    continue
-  }
+const upload = (item) => {
   execFileSync(
     'npm',
     [
@@ -115,8 +106,12 @@ for (const item of archives) {
     ],
     { stdio: 'inherit' },
   )
-  for (let attempt = 0; !(await alreadyPublished(item)); attempt++) {
-    if (attempt >= 10) throw new Error(`Waiting for ${item.name} timed out`)
-    await delay(3000)
-  }
+}
+
+const archives = packages.map(inspect)
+if (mode === '--dry-run') {
+  for (const item of archives)
+    console.log(`Verified ${item.name}@${version} ${item.integrity}`)
+} else {
+  await publishInOrder(archives, alreadyPublished, upload)
 }
