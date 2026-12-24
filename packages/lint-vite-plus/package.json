@@ -25,10 +25,10 @@
     "js-tokens": "9.0.1"
   },
   "peerDependencies": {
-    "vite-plus": "^1.12.0"
+    "vite-plus": "^1.11.1"
   },
   "devDependencies": {
     "@bassist/lint": "workspace:*",
-    "vite-plus": "1.12.0"
+    "vite-plus": "1.11.1"
   }
 }

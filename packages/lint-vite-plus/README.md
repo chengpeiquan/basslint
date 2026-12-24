@@ -2,7 +2,7 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-Use Basslint presets and project structure rules in Vite+ 1.12 or later in the 1.x series. Install at the workspace root:
+Use Basslint presets and project structure rules in Vite+ 1.11.1 or later in the 1.x series. Install at the workspace root:
 
 ```sh
 npm install -D @bassist/lint-vite-plus

@@ -52,6 +52,9 @@ export default defineConfig({
 try {
   write('package.json', '{"private":true,"type":"module"}')
   if (archive) {
+    const vpVersion = releaseVersion(
+      process.argv[4] ?? vitePlus.devDependencies['vite-plus'],
+    )
     execFileSync(
       'npm',
       [
@@ -60,7 +63,7 @@ try {
         '--no-audit',
         '--no-fund',
         archive,
-        `vite-plus@${vitePlus.devDependencies['vite-plus']}`,
+        `vite-plus@${vpVersion}`,
         'typescript@7.1.2',
         '@types/node@24',
         'react@19',

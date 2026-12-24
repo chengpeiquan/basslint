@@ -133,7 +133,9 @@ jobs:
           path: dist/release
       - run: node scripts/publish.mjs --dry-run
       - if: inputs.target == 'lint-vite-plus'
-        run: node scripts/smoke-vite-plus.mjs --archive "$VERSION"
+        run: |
+          node scripts/smoke-vite-plus.mjs --archive "$VERSION"
+          node scripts/smoke-vite-plus.mjs --archive "$VERSION" 1.12.0
 
   publish:
     if: >-

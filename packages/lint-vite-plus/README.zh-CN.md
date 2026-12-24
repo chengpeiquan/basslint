@@ -2,7 +2,7 @@
 
 [English](./README.md) | 简体中文
 
-在 Vite+ 1.12 及以上的 1.x 版本中使用 Basslint 预设和工程结构规则。在工作区根目录安装：
+在 Vite+ 1.11.1 及以上的 1.x 版本中使用 Basslint 预设和工程结构规则。在工作区根目录安装：
 
 ```sh
 npm install -D @bassist/lint-vite-plus
