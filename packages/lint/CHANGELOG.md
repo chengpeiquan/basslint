@@ -1,3 +1,7 @@
+# 0.3.0 (2026-12-24)
+
+- feat(cli): add content-only checks for JSON and Markdown (4f6eddb)
+
 # 0.2.0 (2026-12-22)
 
 - test(cli): accept both GitHub annotations and terminal diagnostics (06e9035)
