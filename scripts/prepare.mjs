@@ -1,25 +1,31 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
-import pkg from '../packages/lint/package.json' with { type: 'json' }
-import { platforms, releaseVersion } from './platforms.mjs'
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { platforms } from './platforms.mjs'
+import { releaseTarget } from './release-target.mjs'
 
-const version = releaseVersion(process.env.VERSION)
-const tag = `lint@${version}`
+const { version, tag, previous, pkg, directory, paths } = releaseTarget(
+  process.env.RELEASE_TARGET,
+  process.env.VERSION,
+)
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
-const compare = (left, right) =>
-  left.localeCompare(right, 'en', { numeric: true })
 const finalize = process.argv[2] === '--finalize'
-const previous = `lint@${pkg.version}`
-if (compare(version, pkg.version) <= 0)
-  throw new Error(`Version must exceed ${pkg.version}`)
 if (git('tag', '--list', tag) && !finalize)
   throw new Error(`${tag} already exists`)
+if (previous && !git('diff', '--name-only', previous, 'HEAD', '--', ...paths))
+  throw new Error(`${pkg.name} has no changes since ${previous}`)
 
 if (!finalize) {
-  appendFileSync(
-    process.env.GITHUB_OUTPUT,
-    `matrix=${JSON.stringify({ include: platforms })}\n`,
-  )
+  if (process.env.RELEASE_TARGET === 'lint') {
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `matrix=${JSON.stringify({ include: platforms })}\n`,
+    )
+  }
 } else {
   if (
     process.env.GITHUB_REF !== 'refs/heads/main' ||
@@ -30,16 +36,19 @@ if (!finalize) {
     'log',
     '--no-merges',
     '--format=- %s (%h)',
-    `${previous}..HEAD`,
+    previous ? `${previous}..HEAD` : 'HEAD',
+    '--',
+    ...(previous ? paths : [directory]),
   )
-  const changelog = 'packages/lint/CHANGELOG.md'
+  const changelog = `${directory}/CHANGELOG.md`
   if (!git('tag', '--list', tag)) {
     const date = new Date().toISOString().slice(0, 10)
+    const history = existsSync(changelog) ? readFileSync(changelog, 'utf8') : ''
     writeFileSync(
       changelog,
-      `# ${version} (${date})\n\n${notes}\n\n${readFileSync(changelog, 'utf8')}`,
+      `# ${version} (${date})\n\n${notes}\n\n${history}`.trimEnd() + '\n',
     )
-    const manifest = 'packages/lint/package.json'
+    const manifest = `${directory}/package.json`
     writeFileSync(
       manifest,
       readFileSync(manifest, 'utf8').replace(

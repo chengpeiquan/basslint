@@ -1,9 +1,16 @@
 name: Release
-run-name: ${{ inputs.dry_run && 'Rehearse' || 'Publish' }} @bassist/lint ${{ inputs.version }}
+run-name: ${{ inputs.dry_run && 'Rehearse' || 'Publish' }} @bassist/${{ inputs.target }} ${{ inputs.version }}
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Package to release
+        type: choice
+        required: true
+        options:
+          - lint
+          - lint-vite-plus
       version:
         description: Stable npm version (e.g. 0.2.0)
         required: true
@@ -22,11 +29,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  RELEASE_TARGET: ${{ inputs.target }}
   VERSION: ${{ inputs.version }}
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
+    needs: prepare
+    if: inputs.target == 'lint'
     uses: ./.github/workflows/ci.yml
 
   prepare:
@@ -45,7 +54,11 @@ jobs:
           package-manager-cache: false
       - id: targets
         run: node scripts/prepare.mjs
-      - run: node scripts/pack.mjs main "$VERSION"
+      - if: inputs.target == 'lint'
+        run: node scripts/pack.mjs main "$VERSION"
+      - if: inputs.target == 'lint-vite-plus'
+        run: node scripts/pack.mjs vite-plus "$VERSION"
+      - run: node --test scripts/test/*.test.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: npm-main
@@ -54,6 +67,7 @@ jobs:
 
   build:
     needs: prepare
+    if: inputs.target == 'lint'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -98,7 +112,11 @@ jobs:
           if-no-files-found: error
 
   audit:
-    needs: [verify, build]
+    needs: [prepare, verify, build]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      ((inputs.target == 'lint' && needs.verify.result == 'success' && needs.build.result == 'success') ||
+       (inputs.target == 'lint-vite-plus' && needs.verify.result == 'skipped' && needs.build.result == 'skipped'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -114,9 +132,13 @@ jobs:
           merge-multiple: true
           path: dist/release
       - run: node scripts/publish.mjs --dry-run
+      - if: inputs.target == 'lint-vite-plus'
+        run: node scripts/smoke-vite-plus.mjs --archive "$VERSION"
 
   publish:
-    if: github.ref == 'refs/heads/main' && inputs.dry_run == false && github.repository == 'chengpeiquan/basslint'
+    if: >-
+      !cancelled() && needs.audit.result == 'success' && github.ref == 'refs/heads/main' &&
+      inputs.dry_run == false && github.repository == 'chengpeiquan/basslint'
     needs: audit
     environment: npm
     runs-on: ubuntu-24.04
@@ -141,6 +163,7 @@ jobs:
 
   release:
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

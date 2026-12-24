@@ -3,9 +3,14 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { platforms, releaseVersion } from './platforms.mjs'
+import vitePlus from '../packages/lint-vite-plus/package.json' with { type: 'json' }
+import { platforms } from './platforms.mjs'
+import { releaseTarget } from './release-target.mjs'
 
-const version = releaseVersion(process.env.VERSION)
+const { version, packages } = releaseTarget(
+  process.env.RELEASE_TARGET,
+  process.env.VERSION,
+)
 const registry = 'https://registry.npmjs.org/'
 const mode = process.argv[2]
 assert.ok(['--dry-run', '--publish'].includes(mode))
@@ -39,10 +44,18 @@ const inspect = ({ name, os, arch, musl }) => {
       ),
     )
   } else {
-    assert.deepEqual(
-      manifest.optionalDependencies,
-      Object.fromEntries(platforms.map((platform) => [platform.name, version])),
-    )
+    if (name === vitePlus.name) {
+      assert.ok(!manifest.bin && !manifest.optionalDependencies)
+      assert.deepEqual(manifest.dependencies, vitePlus.dependencies)
+      assert.deepEqual(manifest.peerDependencies, vitePlus.peerDependencies)
+    } else {
+      assert.deepEqual(
+        manifest.optionalDependencies,
+        Object.fromEntries(
+          platforms.map((platform) => [platform.name, version]),
+        ),
+      )
+    }
     assert.ok(!entries.some((entry) => entry.startsWith('package/native/')))
     for (const entry of Object.values(manifest.exports)) {
       for (const file of typeof entry === 'string'
@@ -78,8 +91,8 @@ const alreadyPublished = async ({ name, integrity }) => {
   return true
 }
 
-const packages = [...platforms, { name: '@bassist/lint' }].map(inspect)
-for (const item of packages) {
+const archives = packages.map(inspect)
+for (const item of archives) {
   if (mode === '--dry-run') {
     console.log(`Verified ${item.name}@${version} ${item.integrity}`)
     continue
