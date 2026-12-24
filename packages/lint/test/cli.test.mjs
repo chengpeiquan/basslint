@@ -12,10 +12,72 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import {
+  createFmtConfig,
+  createLintConfig,
+} from '../../lint-vite-plus/index.mjs'
 
 const cli = fileURLToPath(new URL('../bin/basslint.mjs', import.meta.url))
 const [major, minor] = process.versions.node.split('.').map(Number)
 const supportsTsConfig = major > 22 || (major === 22 && minor >= 18)
+
+void test('combines Vite+ presets before project rules and overrides', () => {
+  const override = { files: ['src/**'], rules: { 'func-style': 'off' } }
+  const extra = { name: 'extra', specifier: './extra.mjs' }
+  const config = createLintConfig({
+    strict: true,
+    react: true,
+    vitest: true,
+    plugins: ['react', 'node'],
+    jsPlugins: ['@bassist/lint-vite-plus/plugin', extra, { ...extra }],
+    overrides: [override],
+    settings: { react: { version: '19' } },
+    rules: { 'prefer-arrow-callback': 'off' },
+    env: { browser: false },
+    options: { typeCheck: false },
+  })
+  assert.deepEqual(config.plugins, [
+    'typescript',
+    'oxc',
+    'react',
+    'vitest',
+    'node',
+  ])
+  assert.deepEqual(config.jsPlugins, ['@bassist/lint-vite-plus/plugin', extra])
+  assert.deepEqual(config.options, { typeAware: true, typeCheck: false })
+  assert.equal(config.settings.react.version, '19')
+  assert.equal(config.env.browser, false)
+  assert.equal(config.rules['prefer-arrow-callback'], 'off')
+  assert.equal(config.rules['bassist/layer-directory'], 'error')
+  assert.equal(config.rules['max-lines-per-function'][0], 'error')
+  assert.equal(config.overrides[0].rules['bassist/layer-directory'], 'off')
+  assert.deepEqual(config.overrides[1], override)
+  config.overrides[0].files.length = 0
+  const defaults = createLintConfig()
+  assert.ok(defaults.overrides[0].files.length)
+  assert.deepEqual(defaults.plugins, ['typescript', 'oxc'])
+  assert.equal(defaults.rules['bassist/layer-directory'], undefined)
+  assert.deepEqual(defaults.options, { typeAware: true, typeCheck: true })
+  assert.deepEqual(createFmtConfig({ printWidth: 100, semi: true }), {
+    printWidth: 100,
+    semi: true,
+    singleQuote: true,
+    trailingComma: 'all',
+  })
+})
+
+void test('allows base and structure checks to be selected independently', () => {
+  assert.equal(createLintConfig({ base: false }).categories, undefined)
+  const config = createLintConfig({
+    structure: false,
+    options: { typeAware: false },
+  })
+  assert.equal(config.jsPlugins, undefined)
+  assert.equal(config.rules['max-lines-per-function'], 'off')
+  assert.deepEqual(config.options, { typeAware: false, typeCheck: false })
+  assert.throws(() => createLintConfig({ structure: false, strict: true }))
+  assert.throws(() => createLintConfig({ jsPlugins: null }))
+})
 
 void test('ships editor settings for every supported language in the apply preset', () => {
   const readJson = (path) =>
@@ -622,6 +684,36 @@ void test('checks mixed files without writing and fixes them idempotently', (con
     assert.equal(project.read('strings.jsonc'), '{"item2":1,"item10":0}')
   }
   assert.equal(project.run().code, 0)
+})
+
+void test('content-only skips Oxc and keeps native path, ignore and fix semantics', (context) => {
+  const project = fixture(context)
+  for (const tool of ['oxlint', 'oxfmt']) {
+    project.write(`${tool}.config.mjs`, `throw new Error('unexpected ${tool}')`)
+  }
+  project.write('hello.ts', 'export const hello="world";')
+  project.write('README.md', '# 使用Rust\n')
+  mkdirSync(join(project.cwd, 'locales'))
+  project.write('locales/zh.jsonc', '{"item10":10,"item2":2}')
+  project.write('.gitignore', 'locales/generated.json\n')
+  project.write('.basslintignore', 'locales/skip.json\n')
+  project.write('locales/generated.json', 'invalid')
+  project.write('locales/skip.json', 'invalid')
+  project.write('dup.json', '{"a":1,"a":2}')
+  const run = (...args) => project.run('--content-only', ...args)
+  assert.equal(run('hello.ts').code, 0)
+  assert.equal(run('README.md', 'locales').code, 1)
+  const fix = run('--fix', 'README.md', 'locales', 'hello.ts')
+  assert.equal(fix.code, 0, fix.output)
+  assert.equal(project.read('hello.ts'), 'export const hello="world";')
+  assert.equal(project.read('README.md'), '# 使用 Rust\n')
+  assert.equal(project.read('locales/zh.jsonc'), '{"item2":2,"item10":10}')
+  const duplicate = run('--fix')
+  assert.equal(duplicate.code, 1, duplicate.output)
+  assert.match(duplicate.output, /dup\.json/)
+  assert.equal(project.read('dup.json'), '{"a":1,"a":2}')
+  assert.equal(run('--type-aware').code, 2)
+  assert.equal(run('missing.md').code, 2)
 })
 
 void test('uses JavaScript project configs for lint, type-aware overrides and format', (context) => {

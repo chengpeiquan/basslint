@@ -11,6 +11,8 @@ npx basslint
 
 Run `npx basslint --fix` to apply fixes, or pass paths such as `npx basslint src README.md` to check specific files.
 
+Using Vite+? Install [@bassist/lint-vite-plus](./packages/lint-vite-plus/README.md) for shared presets and structure rules in `vp check`.
+
 [CLI and configuration](./packages/lint/README.md) · [Project structure](./packages/lint/README.md#project-structure-rules) · [Tailwind CSS](./packages/lint/README.md#tailwind-css-checks-and-sorting-opt-in) · [Changelog](./packages/lint/CHANGELOG.md)
 
 [MIT](./LICENSE)

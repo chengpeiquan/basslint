@@ -1,0 +1,34 @@
+{
+  "name": "@bassist/lint-vite-plus",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Basslint rules, project structure checks and formatting presets for Vite+.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chengpeiquan/basslint.git",
+    "directory": "packages/lint-vite-plus"
+  },
+  "type": "module",
+  "files": ["index.mjs", "index.d.ts", "plugin.mjs", "README.zh-CN.md"],
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.mjs"
+    },
+    "./plugin": "./plugin.mjs"
+  },
+  "imports": {
+    "#shared/*": "@bassist/lint/*"
+  },
+  "dependencies": {
+    "js-tokens": "9.0.1"
+  },
+  "peerDependencies": {
+    "vite-plus": "^1.12.0"
+  },
+  "devDependencies": {
+    "@bassist/lint": "workspace:*",
+    "vite-plus": "1.12.0"
+  }
+}

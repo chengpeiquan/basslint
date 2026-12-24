@@ -11,11 +11,15 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import pkg from '../packages/lint/package.json' with { type: 'json' }
+import vitePlus from '../packages/lint-vite-plus/package.json' with { type: 'json' }
 import { platforms, releaseVersion } from './platforms.mjs'
+import { sharedFiles } from './release-target.mjs'
 import { platformId } from '../packages/lint/bin/native.mjs'
 
 const [kind, input, binary] = process.argv.slice(2)
-const version = releaseVersion(input ?? pkg.version)
+const version = releaseVersion(
+  input ?? (kind === 'vite-plus' ? vitePlus.version : pkg.version),
+)
 const destination = resolve('dist/release')
 const stage = mkdtempSync(join(tmpdir(), 'basslint-pack-'))
 
@@ -31,6 +35,27 @@ const mainManifest = async () => {
   manifest.optionalDependencies = Object.fromEntries(
     platforms.map(({ name }) => [name, version]),
   )
+  return manifest
+}
+
+const vitePlusManifest = () => {
+  for (const file of sharedFiles) {
+    cpSync(join('packages/lint', file), join(stage, file))
+  }
+  for (const file of [...vitePlus.files, 'README.md']) {
+    copyFileSync(join('packages/lint-vite-plus', file), join(stage, file))
+  }
+  const manifest = {
+    ...vitePlus,
+    version,
+    files: [...vitePlus.files, ...sharedFiles],
+    imports: {
+      '#shared/plugin': './plugins/structure.mjs',
+      '#shared/*': './presets/*.json',
+    },
+  }
+  delete manifest.private
+  delete manifest.devDependencies
   return manifest
 }
 
@@ -69,9 +94,12 @@ try {
       { stdio: 'inherit' },
     )
   }
-  const manifest = ['main', 'local'].includes(kind)
-    ? await mainManifest()
-    : nativeManifest(kind, binary)
+  const manifest =
+    kind === 'vite-plus'
+      ? vitePlusManifest()
+      : ['main', 'local'].includes(kind)
+        ? await mainManifest()
+        : nativeManifest(kind, binary)
   copyFileSync('LICENSE', join(stage, 'LICENSE'))
   writeFileSync(
     join(stage, 'package.json'),
