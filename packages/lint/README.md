@@ -24,7 +24,11 @@ In Chinese blog posts or READMEs, `basslint --fix` adds spaces around English wo
 | JS/TS project maintaining custom Oxlint and Oxfmt configs | Use **Oxlint and Oxfmt** directly. [Oxlint](https://oxc.rs/docs/guide/usage/linter) · [Oxfmt](https://oxc.rs/docs/guide/usage/formatter) |
 | Documentation project with an existing code formatter needing CJK spacing and punctuation checks | Use **AutoCorrect** directly; Basslint uses the same engine for Markdown. [AutoCorrect](https://github.com/huacnlee/autocorrect) |
 
-## Install
+## Vite+
+
+For presets and structure checks in `vp check`, install [@bassist/lint-vite-plus](https://github.com/chengpeiquan/basslint/tree/main/packages/lint-vite-plus) instead. It uses the project's Vite+ toolchain without adding a CLI.
+
+## Standalone Install
 
 Requires Node.js `^20.19.0 || >=22.12.0`. Oxlint, Oxfmt, `oxlint-tsgolint`, and the native Rust binary (with AutoCorrect built in) are all bundled, so no extra dependencies are needed.
 
@@ -67,12 +71,13 @@ npm run lint -- --no-type-aware src  # Skip type-aware rules for this run
 ### CLI Options
 
 ```text
-basslint [--fix] [--type-aware | --no-type-aware] [file or directory ...]
+basslint [--fix] [--content-only | --type-aware | --no-type-aware] [file or directory ...]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--fix` | Apply fixes in place (runs Oxlint `--fix`, then Oxfmt `--write`, then the native JSON/Markdown fixer). |
+| `--content-only` | Check only JSON, JSONC, and Markdown. Skip JS/TS and type checking. Accepts paths, e.g. `npx basslint --content-only --fix README.md locales/`. |
 | `--type-aware` | Force-enable Oxlint type-aware linting for this run, overriding project config. |
 | `--no-type-aware` | Disable Oxlint type-aware linting for this run, overriding project config. |
 | `-h`, `--help` | Show CLI usage. |

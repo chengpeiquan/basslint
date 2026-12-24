@@ -11,6 +11,7 @@ import { convertPathToPattern, globby } from 'globby'
 const require = createRequire(import.meta.url)
 const source = /\.[cm]?[jt]sx?$/
 const content = /\.(?:jsonc?|md|markdown)$/
+const contentExtensions = ['json', 'jsonc', 'md', 'markdown']
 const extensions = [
   'js',
   'jsx',
@@ -20,10 +21,7 @@ const extensions = [
   'mts',
   'cjs',
   'cts',
-  'json',
-  'jsonc',
-  'md',
-  'markdown',
+  ...contentExtensions,
 ]
 
 const run = (command, args) => {
@@ -131,6 +129,7 @@ const main = async () => {
     allowPositionals: true,
     options: {
       fix: { type: 'boolean' },
+      'content-only': { type: 'boolean' },
       'type-aware': { type: 'boolean' },
       'no-type-aware': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -138,18 +137,22 @@ const main = async () => {
   })
   if (values.help) {
     console.log(
-      'Usage: basslint [--fix] [--type-aware | --no-type-aware] [file or directory ...]',
+      'Usage: basslint [--fix] [--content-only | --type-aware | --no-type-aware] [file or directory ...]',
     )
     return 0
   }
   if (values['type-aware'] && values['no-type-aware'])
     throw new Error('Choose either --type-aware or --no-type-aware')
+  const contentOnly = values['content-only']
+  if (contentOnly && (values['type-aware'] || values['no-type-aware']))
+    throw new Error('--content-only cannot be combined with type-aware flags')
+  const selected = contentOnly ? contentExtensions : extensions
   const patterns = (positionals.length ? positionals : ['.']).map((input) => {
     const directory = statSync(input).isDirectory()
     if (!directory && !source.test(input) && !content.test(input))
       throw new Error(`Unsupported extension: ${extname(input)}`)
     const path = convertPathToPattern(input)
-    return directory ? `${path}/**/*.{${extensions.join(',')}}` : path
+    return directory ? `${path}/**/*.{${selected.join(',')}}` : path
   })
   const files = await globby(patterns, {
     absolute: true,
@@ -162,7 +165,7 @@ const main = async () => {
       '**/package-lock.json',
     ],
   })
-  const scripts = files.filter((file) => source.test(file))
+  const scripts = contentOnly ? [] : files.filter((file) => source.test(file))
   const documents = files.filter((file) => content.test(file))
   const binary = documents.length ? nativeChecker() : null
   let status = 0

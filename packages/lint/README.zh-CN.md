@@ -24,7 +24,11 @@
 | 主要维护 JS/TS 代码，需要自定义 Oxc 规则与格式配置 | 直接使用 **Oxlint 和 Oxfmt**。[Oxlint](https://oxc.rs/docs/guide/usage/linter) · [Oxfmt](https://oxc.rs/docs/guide/usage/formatter) |
 | 已有代码格式化工具，仅需补充文档的中日韩文字间距与标点检查 | 单独接入 **AutoCorrect**，Basslint 的 Markdown 排版同样基于该引擎。[AutoCorrect](https://github.com/huacnlee/autocorrect) |
 
-## 安装
+## Vite+
+
+使用 Vite+ 的项目可以直接安装 [@bassist/lint-vite-plus](https://github.com/chengpeiquan/basslint/blob/main/packages/lint-vite-plus/README.zh-CN.md)，在 `vp check` 中使用预设和工程结构规则。轻量包复用项目的 Vite+ 工具链，不增加命令行工具。
+
+## 独立安装
 
 需要 Node.js `^20.19.0 || >=22.12.0`。已内置 Oxlint、Oxfmt、`oxlint-tsgolint` 及原生 Rust 二进制（含 AutoCorrect），无需额外安装依赖。
 
@@ -67,12 +71,13 @@ npm run lint -- --no-type-aware src  # 本次跳过类型感知规则
 ### 命令行选项
 
 ```text
-basslint [--fix] [--type-aware | --no-type-aware] [file or directory ...]
+basslint [--fix] [--content-only | --type-aware | --no-type-aware] [file or directory ...]
 ```
 
 | 选项 | 说明 |
 | --- | --- |
 | `--fix` | 自动修复文件（依次执行 Oxlint `--fix`、Oxfmt `--write` 及内置 JSON/Markdown 修复）。 |
+| `--content-only` | 只检查 JSON、JSONC 和 Markdown，跳过 JS/TS 和类型检查。可指定路径，例如 `npx basslint --content-only --fix README.md locales/`。 |
 | `--type-aware` | 本次强制开启 Oxlint 类型感知检查，优先于项目配置。 |
 | `--no-type-aware` | 本次关闭 Oxlint 类型感知检查，优先于项目配置。 |
 | `-h`、`--help` | 显示命令行用法。 |
