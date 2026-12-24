@@ -1,6 +1,6 @@
 {
   "name": "@bassist/lint-vite-plus",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Basslint rules, project structure checks and formatting presets for Vite+.",
   "license": "MIT",
