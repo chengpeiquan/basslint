@@ -2,7 +2,21 @@
   "name": "@bassist/lint-vite-plus",
   "version": "0.1.0",
   "private": true,
-  "description": "Basslint rules, project structure checks and formatting presets for Vite+.",
+  "description": "Shared Vite+ configuration for Oxlint and Oxfmt, with Basslint rules, project structure checks and formatting presets.",
+  "keywords": [
+    "bassist",
+    "basslint",
+    "lint-vite-plus",
+    "vite-plus",
+    "vite-plus-config",
+    "oxlint",
+    "oxlint-config",
+    "oxfmt",
+    "oxfmt-config",
+    "lint",
+    "formatter",
+    "typescript"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
