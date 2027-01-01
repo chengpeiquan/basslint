@@ -3,7 +3,8 @@ import vitePlus from '../packages/lint-vite-plus/package.json' with { type: 'jso
 import { platforms, releaseVersion } from './platforms.mjs'
 
 export const sharedFiles = [
-  'plugins/structure.mjs',
+  'plugins',
+  'presets/readability.json',
   'presets/structure.json',
   'presets/oxlint.json',
   'presets/oxfmt.json',

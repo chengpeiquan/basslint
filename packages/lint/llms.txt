@@ -1,0 +1,8 @@
+# @bassist/lint
+
+- [Install and set up the editor](./README.md#standalone-install): Node ^20.19.0 or >=22.12.0. No root JS export. Use @bassist/lint-vite-plus for vp check.
+- [Lint and fix](./README.md#cli-options): basslint [--fix] [--content-only | --type-aware | --no-type-aware] [paths...]; -h, --help. Includes JSON/JSONC sorting and Markdown typography.
+- [Base configuration](./README.md#configuration--presets): default JSON imports @bassist/lint/oxlint and @bassist/lint/oxfmt with { type: 'json' }.
+- [Early returns and braces](./README.md#readability): opt into @bassist/lint/readability (JSON). bassist/guard-clause-braces uses maxWidth (60 columns; type GuardClauseBracesOptions); curly handles multiline statements. Register @bassist/lint/plugin once across presets.
+- [Project layout](./README.md#project-structure-rules): @bassist/lint/structure or @bassist/lint/structure/warn (JSON); bassist/no-flat-directory, bassist/no-unlayered-large-file, optional bassist/layer-directory.
+- [Tailwind CSS](./README.md#tailwind-css-checks-and-sorting-opt-in): named tailwindcss from @bassist/lint/tailwindcss, pass entryPoint and merge lint and formatting settings separately.

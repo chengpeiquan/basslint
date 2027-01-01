@@ -1,0 +1,7 @@
+{
+  "jsPlugins": ["@bassist/lint/plugin"],
+  "rules": {
+    "bassist/guard-clause-braces": ["error", { "maxWidth": 60 }],
+    "curly": ["error", "multi-line"]
+  }
+}

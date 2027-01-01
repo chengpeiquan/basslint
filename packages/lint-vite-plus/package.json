@@ -24,7 +24,7 @@
     "directory": "packages/lint-vite-plus"
   },
   "type": "module",
-  "files": ["index.mjs", "index.d.ts", "plugin.mjs", "README.zh-CN.md"],
+  "files": ["index.mjs", "index.d.ts", "llms.txt", "plugin.mjs", "README.zh-CN.md"],
   "exports": {
     ".": {
       "types": "./index.d.ts",

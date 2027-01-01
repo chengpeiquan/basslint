@@ -149,6 +149,45 @@ export default {
 }
 ```
 
+### 可读性规则
+
+简短的提前返回保留单行，过长的自动展开。此预设按需启用，`apply` 模板也默认关闭。单独使用时，在 `oxlint.config.mjs` 中导入并直接 `export default readability`。与模板组合时，沿用 `structure` 注册的 `@bassist/lint/plugin`，合并规则即可：
+
+```js
+import base from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
+import readability from '@bassist/lint/readability' with { type: 'json' }
+
+export default {
+  ...base,
+  ...structure,
+  rules: {
+    ...base.rules,
+    ...structure.rules,
+    ...readability.rules,
+    'bassist/guard-clause-braces': ['error', { maxWidth: 60 }],
+  },
+}
+```
+
+`rules` 最后一行展示默认值。`maxWidth` 接受正整数，选项类型为 `@bassist/lint/readability` 导出的 `GuardClauseBracesOptions`。搭配 Tailwind CSS 时，只需在 `structure.jsPlugins` 后追加 Tailwind CSS 插件。只想开启卫语句规则时，在 `jsPlugins` 中注册一次 `@bassist/lint/plugin`，直接配置该规则即可。
+
+```js
+// 修复前
+if (!value) return []
+if (fragments.length === 1) return toKeywordParts(value, keyword)
+
+// 执行 npx basslint --fix 后
+if (!value) return []
+if (fragments.length === 1) {
+  return toKeywordParts(value, keyword)
+}
+```
+
+`bassist/guard-clause-braces` 检查没有花括号的单行 `if` 和 `else if` 提前返回。从物理行开头算到 `return` 语句结束，包含缩进和显式分号，排除尾注释和后续语句。默认恰好 60 列时允许保持单行。Tab 前进到下一个两列制表位，常见中日韩字符和 Emoji 字素按两列估算，普通英文字母按一列计算。实际显示宽度可能随字体变化。
+
+已有的花括号保持原样。遇到 `@ts-expect-error` 等依赖行位置的指令时，可能需要手动修复。预设同时启用原生 `curly: ['error', 'multi-line']`，处理通用跨行控制语句。单行 `throw`、`break` 和 `continue` 不在卫语句规则的检查范围内。最终排版交给 Oxfmt，`maxWidth` 不影响格式化宽度。
+
 ### Tailwind CSS 检查与排序（按需启用）
 
 使用 Tailwind CSS 4.1.17 或更高的 4.x 版本时，把包含 `@import 'tailwindcss'` 和项目主题的完整 CSS 入口传给 `tailwindcss()`。如果只传入组件库的主题文件，`text-sm` 等内置类名也可能被误报。`@bassist/lint` 已包含 `eslint-plugin-better-tailwindcss`，项目无需单独安装该插件。

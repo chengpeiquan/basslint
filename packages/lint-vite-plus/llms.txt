@@ -1,0 +1,5 @@
+# @bassist/lint-vite-plus
+
+- [Vite+ setup](./README.md): Vite+ ^1.11.1, vp check [--fix]. Named imports createLintConfig, createFmtConfig, testFiles and type LintConfigOptions from @bassist/lint-vite-plus. No CLI; use @bassist/lint for native content checks.
+- [Early returns and braces](./README.md#readability): createLintConfig({ readability: true }) enables bassist/guard-clause-braces (maxWidth: 60) and multiline curly. Structure defaults on, strict layering is optional. The factory registers @bassist/lint-vite-plus/plugin once.
+- [Save fixes](./README.md#editor-integration): use the Oxc extension and Vite+ settings.

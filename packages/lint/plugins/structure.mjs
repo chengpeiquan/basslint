@@ -362,27 +362,24 @@ const aliases = {
   additionalProperties: false,
 }
 
-export default {
-  meta: { name: 'bassist' },
-  rules: {
-    'no-unlayered-large-file': rule(checkLargeFile, { maxLines: limit }),
-    'no-flat-directory': rule(checkDirectory, {
-      max: limit,
-      minLines: limit,
-      fileLines: limit,
-      directoryLines: limit,
-      ignore: names,
-      ignoreDirectories: names,
+export const structureRules = {
+  'no-unlayered-large-file': rule(checkLargeFile, { maxLines: limit }),
+  'no-flat-directory': rule(checkDirectory, {
+    max: limit,
+    minLines: limit,
+    fileLines: limit,
+    directoryLines: limit,
+    ignore: names,
+    ignoreDirectories: names,
+    aliases,
+  }),
+  'layer-directory': rule(
+    (context, program, options) => {
+      checkDirectory(context, program, options, true)
+    },
+    {
       aliases,
-    }),
-    'layer-directory': rule(
-      (context, program, options) => {
-        checkDirectory(context, program, options, true)
-      },
-      {
-        aliases,
-        layers: { type: 'object', additionalProperties: { type: 'string' } },
-      },
-    ),
-  },
+      layers: { type: 'object', additionalProperties: { type: 'string' } },
+    },
+  ),
 }

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { executable } from '../scripts/lsp.mjs'
 import { fileURLToPath } from 'node:url'
 import {
   createFmtConfig,
@@ -139,6 +140,142 @@ const linkLint = (project) => {
     'junction',
   )
 }
+
+void test('readability is independent and shares the Vite+ plugin', () => {
+  const plugin = '@bassist/lint-vite-plus/plugin'
+  const name = 'bassist/guard-clause-braces'
+  assert.equal(createLintConfig().rules[name], undefined)
+  const only = createLintConfig({
+    base: false,
+    structure: false,
+    readability: true,
+  })
+  assert.deepEqual(only.jsPlugins, [plugin])
+  assert.deepEqual(only.rules[name], ['error', { maxWidth: 60 }])
+  assert.deepEqual(only.rules.curly, ['error', 'multi-line'])
+  assert.equal(only.overrides, undefined)
+  only.rules[name][1].maxWidth = 12
+  const combined = createLintConfig({
+    readability: true,
+    jsPlugins: [plugin, { name: 'bassist', specifier: plugin }],
+    rules: { curly: 'off' },
+  })
+  assert.deepEqual(combined.jsPlugins, [plugin])
+  assert.deepEqual(combined.rules[name], ['error', { maxWidth: 60 }])
+  assert.equal(combined.rules.curly, 'off')
+  assert.equal(combined.rules['bassist/no-flat-directory'], 'error')
+  assert.throws(() =>
+    createLintConfig({ structure: false, readability: true, jsPlugins: null }),
+  )
+})
+
+const guards = (context, options = {}) => {
+  const project = fixture(context)
+  linkLint(project)
+  project.write(
+    '.oxlintrc.json',
+    JSON.stringify({
+      jsPlugins: ['@bassist/lint/plugin'],
+      rules: {
+        curly: ['error', 'multi-line'],
+        'bassist/guard-clause-braces': ['error', options],
+      },
+    }),
+  )
+  return (source, fix = true, expected = 0) => {
+    project.write('guard.tsx', source)
+    const result = spawnSync(
+      process.execPath,
+      [executable('oxlint'), ...(fix ? ['--fix'] : []), 'guard.tsx'],
+      { cwd: project.cwd, encoding: 'utf8' },
+    )
+    const output = result.stdout + result.stderr
+    assert.equal(result.status, expected, output)
+    return fix ? project.read('guard.tsx') : output
+  }
+}
+
+void test('counts indentation, semicolons and graphemes but not trailing comments', (context) => {
+  const run = guards(context)
+  const start = "  if (ok) return '"
+  const fill = 'a'.repeat(60 - start.length - 3)
+  const lines = ['ab', '中', '👩🏽‍💻', 'e\u0301a'].map(
+    (suffix) => `${start}${fill}${suffix}'`,
+  )
+  lines.push(lines[0].replace('  ', '\t'))
+  const source = `export const check = (ok: boolean) => {\n${lines.map((line) => `${line} // keep\n${line};`).join('\n')}\n}`
+  const fixed = run(source)
+  assert.equal(fixed.match(/if \(ok\) \{/gu).length, lines.length)
+  for (const line of lines) assert.ok(fixed.includes(`${line} // keep`))
+  assert.equal(run(fixed), fixed)
+})
+
+void test('preserves JSX, TS, comments, nested branches, ASI and CRLF', (context) => {
+  const run = guards(context, { maxWidth: 12 })
+  const source = `export const check = (ok: boolean, other: boolean) => {
+  if (ok) /* reason */ return <div /> // keep
+  else if (other)return (ok as boolean);
+  if (other) if (ok) return true; else return false
+  if (ok) return
+  other.toString()
+  if (ok) { return true }
+  if (ok) throw new Error('keep')
+}`.replaceAll('\n', '\r\n')
+  const fixed = run(source)
+  assert.ok(
+    fixed.includes('/* reason */ {\r\n    return <div />\r\n  } // keep'),
+  )
+  assert.ok(fixed.includes('else if (other) {\r\n    return (ok as boolean);'))
+  assert.ok(fixed.includes('return true;\r\n  } else return false'))
+  assert.ok(fixed.includes('return\r\n  }\r\n  other.toString()'))
+  assert.ok(fixed.includes('if (ok) { return true }'))
+  assert.ok(fixed.includes("if (ok) throw new Error('keep')"))
+})
+
+void test('delegates multiline guards to curly and leaves line directives intact', (context) => {
+  const run = guards(context, { maxWidth: 10 })
+  const source = `export const check = (ok: boolean) => {
+  if (ok)
+    return true
+  // @ts-expect-error missing symbol
+  if (ok) return missing
+}`
+  const output = run(source, false, 1)
+  assert.equal(output.match(/\(curly\)/gu).length, 1)
+  assert.equal(output.match(/guard-clause-braces/gu).length, 1)
+  assert.match(
+    run(source, true, 1),
+    /missing symbol\n  if \(ok\) return missing/u,
+  )
+})
+
+void test('CLI combines presets once and formats fixed guards idempotently', (context) => {
+  const project = fixture(context)
+  linkLint(project)
+  project.write(
+    'oxlint.config.mjs',
+    `import structure from '@bassist/lint/structure' with { type: 'json' }
+import readability from '@bassist/lint/readability' with { type: 'json' }
+export default { ...structure, rules: { ...structure.rules, ...readability.rules } }`,
+  )
+  project.write(
+    'sample.ts',
+    `export const show = (fragments: string[], value: string) => {
+  if (!value) return ''
+  if (fragments.length === 1) return value.toUpperCase().trim()
+  return value
+}\n`,
+  )
+  assert.match(project.run('sample.ts').output, /guard-clause-braces/u)
+  const fix = project.run('--fix', 'sample.ts')
+  assert.equal(fix.code, 0, fix.output)
+  const result = project.read('sample.ts')
+  assert.match(
+    result,
+    /if \(!value\) return ''\n  if \(fragments.length === 1\) \{\n    return value.toUpperCase\(\).trim\(\)\n  \}/u,
+  )
+  assert.equal(project.run('sample.ts').code, 0)
+})
 
 void test('apply template enables structure errors and keeps test overrides', (context) => {
   const project = fixture(context)

@@ -15,4 +15,4 @@ Using Vite+? Install [@bassist/lint-vite-plus](./packages/lint-vite-plus/README.
 
 [CLI and configuration](./packages/lint/README.md) · [Project structure](./packages/lint/README.md#project-structure-rules) · [Tailwind CSS](./packages/lint/README.md#tailwind-css-checks-and-sorting-opt-in) · [Changelog](./packages/lint/CHANGELOG.md)
 
-[MIT](./LICENSE)
+[Readability: early returns](./packages/lint/README.md#readability) · [MIT](./LICENSE)

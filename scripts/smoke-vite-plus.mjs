@@ -117,6 +117,25 @@ try {
   assert.match(check, /no-floating-promises/)
   assert.doesNotMatch(check, /Move main\.test/)
   write('src/main.ts', 'export const value = 1;\n')
+  config('readability: true')
+  write(
+    'src/guard.ts',
+    `const check = (value: string) => {
+  if (value.length === 1) return value.toUpperCase().slice(0, 10);
+  return value;
+};
+export const result = check('example');\n`,
+  )
+  assert.match(
+    run('.', 'vp', 1, 'lint', '--threads=1', 'src/guard.ts'),
+    /guard-clause-braces/u,
+  )
+  run('.', 'vp', 0, 'check', '--fix', 'src/guard.ts')
+  assert.match(
+    readFileSync(join(root, 'src/guard.ts'), 'utf8'),
+    /=== 1\) \{\n    return value/u,
+  )
+  rmSync(join(root, 'src/guard.ts'))
   const line = `export const list = ['${'a'.repeat(31)}', '${'b'.repeat(31)}'];`
   write('src/list.ts', line.slice(0, -1))
   run('.', 'vp', 0, 'fmt', '--threads=1', '--write', 'src/list.ts')
@@ -140,11 +159,15 @@ try {
     `import { createLintConfig, createFmtConfig } from '@bassist/lint-vite-plus'
 createLintConfig({ rules: { 'bassist/layer-directory': ['error', { layers: { util: 'lib' } }] } })
 createLintConfig({ rules: { 'bassist/no-flat-directory': ['error', { max: 'wrong' }] } })
-createFmtConfig({ semi: 'wrong' })\n`,
+createFmtConfig({ semi: 'wrong' })
+createLintConfig({ readability: true, rules: { 'bassist/guard-clause-braces': ['error', { maxWidth: 60 }] } })
+createLintConfig({ readability: true, rules: { 'bassist/guard-clause-braces': ['error', { maxWidth: 'wrong' }] } })\n`,
   )
   const diagnostics = run('.', 'tsc', 2, '--noEmit')
   assert.match(diagnostics, /types\.ts\(3,/)
   assert.match(diagnostics, /types\.ts\(4,/)
+  assert.doesNotMatch(diagnostics, /types\.ts\(5,/u)
+  assert.match(diagnostics, /types\.ts\(6,/u)
   rmSync(join(root, 'types.ts'))
   run('.', 'tsc', 0, '--noEmit')
   write('pnpm-workspace.yaml', 'packages: ["packages/*"]\n')

@@ -15,6 +15,7 @@
   "type": "module",
   "files": [
     "bin",
+    "llms.txt",
     "plugins",
     "presets"
   ],
@@ -30,7 +31,11 @@
       "types": "./presets/oxfmt.d.ts",
       "default": "./presets/oxfmt.json"
     },
-    "./plugin": "./plugins/structure.mjs",
+    "./plugin": "./plugins/index.mjs",
+    "./readability": {
+      "types": "./presets/readability.d.ts",
+      "default": "./presets/readability.json"
+    },
     "./structure": {
       "types": "./presets/structure.d.ts",
       "default": "./presets/structure.json"

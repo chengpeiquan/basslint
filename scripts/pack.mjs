@@ -40,7 +40,7 @@ const mainManifest = async () => {
 
 const vitePlusManifest = () => {
   for (const file of sharedFiles) {
-    cpSync(join('packages/lint', file), join(stage, file))
+    cpSync(join('packages/lint', file), join(stage, file), { recursive: true })
   }
   for (const file of [...vitePlus.files, 'README.md']) {
     copyFileSync(join('packages/lint-vite-plus', file), join(stage, file))
@@ -50,7 +50,7 @@ const vitePlusManifest = () => {
     version,
     files: [...vitePlus.files, ...sharedFiles],
     imports: {
-      '#shared/plugin': './plugins/structure.mjs',
+      '#shared/plugin': './plugins/index.mjs',
       '#shared/*': './presets/*.json',
     },
   }

@@ -77,6 +77,25 @@ try {
     'item10',
   ])
   assert.equal(read('guide.md').trim(), '# 使用 Rust')
+  assert.match(
+    read('node_modules/@bassist/lint/llms.txt'),
+    /guard-clause-braces/u,
+  )
+  write(
+    'oxlint.config.mjs',
+    `import preset from '@bassist/lint/readability' with { type: 'json' }\nexport default preset\n`,
+  )
+  write(
+    'sample.ts',
+    `export const check = (value: string) => {
+  if (value.length === 1) return value.toUpperCase().slice(0, 10)
+  return value
+}\n`,
+  )
+  assert.match(run(1, 'sample.ts'), /guard-clause-braces/u)
+  run(0, '--fix', 'sample.ts')
+  assert.match(read('sample.ts'), /=== 1\) \{\n    return value/u)
+  run(0, 'sample.ts')
   console.log(`Verified @bassist/lint ${version} on ${id}`)
 } finally {
   rmSync(cwd, { recursive: true, force: true })

@@ -15,4 +15,4 @@ npx basslint
 
 [命令行与配置](./packages/lint/README.zh-CN.md) · [工程结构](./packages/lint/README.zh-CN.md#工程结构规则) · [Tailwind CSS](./packages/lint/README.zh-CN.md#tailwind-css-检查与排序按需启用) · [更新日志](./packages/lint/CHANGELOG.md)
 
-[MIT](./LICENSE)
+[可读性：提前返回](./packages/lint/README.zh-CN.md#可读性规则) · [MIT](./LICENSE)

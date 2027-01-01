@@ -149,6 +149,45 @@ export default {
 }
 ```
 
+### Readability
+
+Keep short early returns on one line and expand long ones. This preset is opt-in, including when using the `apply` template. To use it alone, export `readability` directly from `oxlint.config.mjs`. To combine it with the template, keep the shared `@bassist/lint/plugin` registration from `structure` and merge the rules:
+
+```js
+import base from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
+import readability from '@bassist/lint/readability' with { type: 'json' }
+
+export default {
+  ...base,
+  ...structure,
+  rules: {
+    ...base.rules,
+    ...structure.rules,
+    ...readability.rules,
+    'bassist/guard-clause-braces': ['error', { maxWidth: 60 }],
+  },
+}
+```
+
+The last line in `rules` shows the default. Set `maxWidth` to a positive integer (type: `GuardClauseBracesOptions` from `@bassist/lint/readability`). With Tailwind CSS, append only its plugin to `structure.jsPlugins`. To use the guard rule without the preset, register `@bassist/lint/plugin` once in `jsPlugins` and set the rule directly.
+
+```js
+// Before
+if (!value) return []
+if (fragments.length === 1) return toKeywordParts(value, keyword)
+
+// After npx basslint --fix
+if (!value) return []
+if (fragments.length === 1) {
+  return toKeywordParts(value, keyword)
+}
+```
+
+`bassist/guard-clause-braces` checks unbraced single-line `if` and `else if` returns. It counts from the start of the physical line through the return statement, including indentation and an explicit semicolon, excluding trailing comments and later statements. Exactly 60 columns is allowed by default. Tabs advance to the next two-column stop. Common CJK and emoji graphemes count as two columns, ordinary letters as one. Font rendering may vary.
+
+Existing blocks stay intact. Line-sensitive directives such as `@ts-expect-error` can require a manual fix. The preset also enables native `curly: ['error', 'multi-line']` for general multiline control flow. Single-line `throw`, `break` and `continue` are outside the guard rule. Oxfmt handles final layout independently of `maxWidth`.
+
 ### Tailwind CSS Checks and Sorting (Opt-in)
 
 For Tailwind CSS 4.x starting with 4.1.17, pass the CSS entry point that loads both `@import 'tailwindcss'` and your project theme to `tailwindcss()`. Passing only a component library's theme file can cause false positives for built-in classes like `text-sm`. `@bassist/lint` includes `eslint-plugin-better-tailwindcss`, so you don't need to install the plugin separately.

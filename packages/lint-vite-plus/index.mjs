@@ -1,5 +1,6 @@
 import fmt from '#shared/oxfmt' with { type: 'json' }
 import lint from '#shared/oxlint' with { type: 'json' }
+import readabilityPreset from '#shared/readability' with { type: 'json' }
 import structurePreset from '#shared/structure' with { type: 'json' }
 
 const plugin = '@bassist/lint-vite-plus/plugin'
@@ -24,14 +25,16 @@ const mergeJsPlugins = (entries) => {
 export const createLintConfig = ({
   base = true,
   structure = true,
+  readability = false,
   strict = false,
   react = false,
   vitest = false,
   ...config
 } = {}) => {
   if (strict && !structure) throw new Error('strict requires structure checks')
-  if (structure && config.jsPlugins === null)
-    throw new Error('Structure checks require jsPlugins')
+  const usePlugin = structure || readability
+  if (usePlugin && config.jsPlugins === null)
+    throw new Error('Basslint checks require jsPlugins')
 
   const defaults = base ? lint : {}
   const checks = structure ? structuredClone(structurePreset) : {}
@@ -48,13 +51,16 @@ export const createLintConfig = ({
       env: { ...defaults.env, ...config.env },
     }),
     ...(plugins.size && { plugins: [...plugins] }),
-    ...(structure && {
+    ...(usePlugin && {
       jsPlugins: mergeJsPlugins([plugin, ...(config.jsPlugins ?? [])]),
+    }),
+    ...(structure && {
       overrides: [...checks.overrides, ...(config.overrides ?? [])],
     }),
     rules: {
       ...defaults.rules,
       ...checks.rules,
+      ...(readability && structuredClone(readabilityPreset.rules)),
       ...(strict && { 'bassist/layer-directory': 'error' }),
       ...config.rules,
     },
