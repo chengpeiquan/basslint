@@ -1,3 +1,8 @@
+# 0.4.0 (2027-01-02)
+
+- feat: unify Tailwind CSS presets, add tsrs type checking and launch the docs site (962fca8)
+- feat(readability): add opt-in guard clause braces for Basslint and Vite+ (4833980)
+
 # 0.3.0 (2026-12-24)
 
 - feat(cli): add content-only checks for JSON and Markdown (4f6eddb)
