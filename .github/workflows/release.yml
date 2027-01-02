@@ -40,7 +40,7 @@ jobs:
   verify:
     needs: prepare
     if: inputs.target == 'lint'
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/verify.yml
 
   prepare:
     if: github.ref == 'refs/heads/main'
