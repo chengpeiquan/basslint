@@ -1,6 +1,6 @@
 {
   "name": "@bassist/lint-vite-plus",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Shared Vite+ configuration for Oxlint and Oxfmt, with Basslint rules, project structure checks and formatting presets.",
   "keywords": [
