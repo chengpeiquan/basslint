@@ -31,3 +31,51 @@ jobs:
           node-version: 20.19.0
           package-manager-cache: false
       - run: node --test packages/lint/test/cli.test.mjs
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'chengpeiquan/basslint'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    concurrency:
+      group: basslint-auto-release
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Release changed packages in sequence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          expected="$GITHUB_SHA"
+          for target in lint-vite-plus lint; do
+            version=$(node scripts/next-release.mjs "$target")
+            if [[ -z "$version" ]]; then continue; fi
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [[ "$head" != "$expected" ]]; then
+              echo 'A newer main push superseded this release plan.'
+              exit 0
+            fi
+            run=$(gh api -H 'X-GitHub-Api-Version: 2026-03-10' \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/dispatches" \
+              -f ref=main -f "inputs[target]=$target" -f "inputs[version]=$version" \
+              -F 'inputs[dry_run]=false' --jq .workflow_run_id)
+            [[ "$run" =~ ^[0-9]+$ ]]
+            echo "https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+            while true; do
+              sleep 15
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion // "pending"')
+              if [[ "$result" == success ]]; then break; fi
+              if [[ "$result" != pending ]]; then echo "$target: $result"; exit 1; fi
+            done
+            expected=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$target@$version" --jq .object.sha)
+          done
