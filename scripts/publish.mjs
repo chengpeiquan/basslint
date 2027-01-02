@@ -17,7 +17,9 @@ assert.ok(['--dry-run', '--publish'].includes(mode))
 if (mode === '--publish') {
   assert.equal(process.env.GITHUB_REPOSITORY, 'chengpeiquan/basslint')
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
-  assert.equal(process.env.GITHUB_EVENT_NAME, 'workflow_dispatch')
+  assert.ok(
+    ['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME),
+  )
   assert.ok(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
 }
 

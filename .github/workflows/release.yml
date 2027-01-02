@@ -1,7 +1,9 @@
 name: Release
-run-name: ${{ inputs.dry_run && 'Rehearse' || 'Publish' }} @bassist/${{ inputs.target }} ${{ inputs.version }}
+run-name: ${{ github.event_name == 'push' && 'Release changed packages' || format('{0} @bassist/{1} {2}', inputs.dry_run && 'Rehearse' || 'Publish', inputs.target, inputs.version) }}
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       target:
@@ -38,8 +40,6 @@ env:
 
 jobs:
   verify:
-    needs: prepare
-    if: inputs.target == 'lint'
     uses: ./.github/workflows/verify.yml
 
   prepare:
@@ -50,6 +50,8 @@ jobs:
       actions: read
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
+      lint: ${{ steps.targets.outputs.lint }}
+      vite: ${{ steps.targets.outputs.vite }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -60,7 +62,19 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - id: targets
-        run: node scripts/prepare.mjs
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            lint=$(node scripts/next-release.mjs lint)
+            vite=$(node scripts/next-release.mjs lint-vite-plus)
+          elif [[ "$RELEASE_TARGET" == lint ]]; then
+            lint=$VERSION
+          else
+            vite=$VERSION
+          fi
+          if [[ -n "$lint" ]]; then RELEASE_TARGET=lint VERSION="$lint" node scripts/prepare.mjs; fi
+          if [[ -n "$vite" ]]; then RELEASE_TARGET=lint-vite-plus VERSION="$vite" node scripts/prepare.mjs; fi
+          echo "lint=$lint" >> "$GITHUB_OUTPUT"
+          echo "vite=$vite" >> "$GITHUB_OUTPUT"
       - if: inputs.resume_run != ''
         run: node scripts/check-resume.mjs
         env:
@@ -74,12 +88,13 @@ jobs:
           pattern: npm-*
           merge-multiple: true
           path: dist/release
-      - if: inputs.target == 'lint' && inputs.resume_run == ''
-        run: node scripts/pack.mjs main "$VERSION"
-      - if: inputs.target == 'lint-vite-plus'
-        run: node scripts/pack.mjs vite-plus "$VERSION"
+      - if: steps.targets.outputs.lint != '' && inputs.resume_run == ''
+        run: node scripts/pack.mjs main "${{ steps.targets.outputs.lint }}"
+      - if: steps.targets.outputs.vite != ''
+        run: node scripts/pack.mjs vite-plus "${{ steps.targets.outputs.vite }}"
       - run: node --test scripts/test/*.test.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: steps.targets.outputs.lint != '' || steps.targets.outputs.vite != ''
         with:
           name: npm-main
           path: dist/release/*.tgz
@@ -87,7 +102,7 @@ jobs:
 
   build:
     needs: prepare
-    if: inputs.target == 'lint' && inputs.resume_run == ''
+    if: needs.prepare.outputs.lint != '' && inputs.resume_run == ''
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -97,6 +112,7 @@ jobs:
       run:
         shell: bash
     env:
+      VERSION: ${{ needs.prepare.outputs.lint }}
       TARGET: ${{ matrix.target }}
       PLATFORM: ${{ matrix.id }}
     steps:
@@ -135,10 +151,10 @@ jobs:
     needs: [prepare, verify, build]
     if: >-
       !cancelled() && needs.prepare.result == 'success' &&
-      ((inputs.target == 'lint' && needs.verify.result == 'success' &&
-        ((inputs.resume_run == '' && needs.build.result == 'success') ||
-         (inputs.resume_run != '' && needs.build.result == 'skipped'))) ||
-       (inputs.target == 'lint-vite-plus' && needs.verify.result == 'skipped' && needs.build.result == 'skipped'))
+      needs.verify.result == 'success' &&
+      (needs.prepare.outputs.lint != '' || needs.prepare.outputs.vite != '') &&
+      (needs.build.result == 'success' ||
+       (needs.build.result == 'skipped' && (needs.prepare.outputs.lint == '' || inputs.resume_run != '')))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -153,17 +169,25 @@ jobs:
           pattern: npm-*
           merge-multiple: true
           path: dist/release
-      - run: node scripts/publish.mjs --dry-run
-      - if: inputs.target == 'lint-vite-plus'
+      - if: needs.prepare.outputs.lint != ''
+        run: node scripts/publish.mjs --dry-run
+        env:
+          RELEASE_TARGET: lint
+          VERSION: ${{ needs.prepare.outputs.lint }}
+      - if: needs.prepare.outputs.vite != ''
+        env:
+          RELEASE_TARGET: lint-vite-plus
+          VERSION: ${{ needs.prepare.outputs.vite }}
         run: |
+          node scripts/publish.mjs --dry-run
           node scripts/smoke-vite-plus.mjs --archive "$VERSION"
           node scripts/smoke-vite-plus.mjs --archive "$VERSION" 1.12.0
 
   publish:
     if: >-
       !cancelled() && needs.audit.result == 'success' && github.ref == 'refs/heads/main' &&
-      inputs.dry_run == false && github.repository == 'chengpeiquan/basslint'
-    needs: audit
+      (github.event_name == 'push' || inputs.dry_run == false) && github.repository == 'chengpeiquan/basslint'
+    needs: [prepare, audit]
     environment: npm
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -183,10 +207,19 @@ jobs:
           pattern: npm-*
           merge-multiple: true
           path: dist/release
-      - run: node scripts/publish.mjs --publish
+      - if: needs.prepare.outputs.vite != ''
+        run: node scripts/publish.mjs --publish
+        env:
+          RELEASE_TARGET: lint-vite-plus
+          VERSION: ${{ needs.prepare.outputs.vite }}
+      - if: needs.prepare.outputs.lint != ''
+        run: node scripts/publish.mjs --publish
+        env:
+          RELEASE_TARGET: lint
+          VERSION: ${{ needs.prepare.outputs.lint }}
 
   release:
-    needs: publish
+    needs: [prepare, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
@@ -199,6 +232,15 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: node scripts/prepare.mjs --finalize
+      - if: needs.prepare.outputs.vite != ''
+        run: node scripts/prepare.mjs --finalize
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TARGET: lint-vite-plus
+          VERSION: ${{ needs.prepare.outputs.vite }}
+      - if: needs.prepare.outputs.lint != ''
+        run: node scripts/prepare.mjs --finalize
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TARGET: lint
+          VERSION: ${{ needs.prepare.outputs.lint }}

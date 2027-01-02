@@ -29,9 +29,9 @@ if (!finalize) {
 } else {
   if (
     process.env.GITHUB_REF !== 'refs/heads/main' ||
-    process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch'
+    !['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)
   )
-    throw new Error('Expected a manual release from main')
+    throw new Error('Expected a release from main')
   const notes = git(
     'log',
     '--no-merges',
