@@ -4,6 +4,8 @@
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
+    "docs:dev": "pnpm --filter @basslint/docs dev",
+    "docs:build": "pnpm --filter @basslint/docs build",
     "build": "pnpm --filter @bassist/lint run build",
     "lint": "pnpm build && basslint && cargo fmt --all --check",
     "test": "pnpm test:native && pnpm test:cli",

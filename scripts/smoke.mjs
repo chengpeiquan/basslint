@@ -49,11 +49,24 @@ try {
   )
   const manifest = JSON.parse(read('node_modules/@bassist/lint/package.json'))
   assert.equal(manifest.version, version)
+  assert.ok(manifest.dependencies.tsrs)
+  assert.ok(!manifest.dependencies['oxlint-tsgolint'])
   assert.deepEqual(
     manifest.optionalDependencies,
     Object.fromEntries(platforms.map(({ name }) => [name, version])),
   )
   assert.ok(!existsSync(join(cwd, 'node_modules/@bassist/lint/native')))
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { tailwindcss } from '@bassist/lint/tailwindcss'
+       import assert from 'node:assert/strict'
+       assert.equal(typeof tailwindcss, 'function')`,
+    ],
+    { cwd, stdio: 'inherit' },
+  )
   write(
     'oxlint.config.mjs',
     `import structure from '@bassist/lint/structure' with {type:'json'}\nexport default structure\n`,
@@ -96,6 +109,15 @@ try {
   run(0, '--fix', 'sample.ts')
   assert.match(read('sample.ts'), /=== 1\) \{\n    return value/u)
   run(0, 'sample.ts')
+  write(
+    'tsconfig.json',
+    '{"compilerOptions":{"strict":true,"target":"ES2022"}}',
+  )
+  write('sample.ts', "export const count: number = 'wrong'\n")
+  run(0, 'sample.ts')
+  assert.match(run(1, '--type-check', 'sample.ts'), /TS2322/u)
+  write('sample.ts', 'export const count: number = 42\n')
+  run(0, '--type-check', 'sample.ts')
   console.log(`Verified @bassist/lint ${version} on ${id}`)
 } finally {
   rmSync(cwd, { recursive: true, force: true })

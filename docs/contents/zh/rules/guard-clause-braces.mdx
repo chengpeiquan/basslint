@@ -1,0 +1,49 @@
+---
+title: "guard-clause-braces"
+description: "展开过长的单行提前返回。"
+---
+
+连续的短卫语句便于快速浏览。分屏阅读时，较长的条件和返回值容易占满一行，把返回值单独放一行更容易看清。
+
+## 自动修复
+
+```js title="修复前"
+if (!value) return []
+if (fragments.length === 1) return toKeywordParts(value, keyword)
+```
+
+```js title="执行 npx basslint --fix 后"
+if (!value) return []
+if (fragments.length === 1) {
+  return toKeywordParts(value, keyword)
+}
+```
+
+## 配置
+
+```js
+import readability from '@bassist/lint/readability' with { type: 'json' }
+
+export default {
+  ...readability,
+  rules: {
+    ...readability.rules,
+    'bassist/guard-clause-braces': ['error', { maxWidth: 60 }],
+  },
+}
+```
+
+## 宽度与例外
+
+`bassist/guard-clause-braces` 检查没有花括号的单行 `if` 和 `else if` 提前返回。从物理行开头算到 `return` 语句结束，包含缩进和显式分号，排除尾注释和后续语句。默认恰好 60 列时允许保持单行。Tab 前进到下一个两列制表位，常见中日韩字符和 Emoji 字素按两列估算，普通英文字母按一列计算。实际显示宽度可能随字体变化。
+
+已有的花括号保持原样。遇到 `@ts-expect-error` 等依赖行位置的指令时，可能需要手动修复。预设同时启用原生 `curly: ['error', 'multi-line']`，处理通用跨行控制语句。单行 `throw`、`break` 和 `continue` 不在卫语句规则的检查范围内。最终排版交给 Oxfmt，`maxWidth` 不影响格式化宽度。
+
+[同时启用结构检查](/zh/guide/presets/)
+
+<details className="version-note">
+<summary>版本要求</summary>
+
+这条规则从 @bassist/lint 0.4.0 和 @bassist/lint-vite-plus 0.2.0 开始提供。
+
+</details>

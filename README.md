@@ -2,17 +2,17 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-Run one command to lint and format JavaScript and TypeScript, sort JSON and JSONC keys in natural order, and check Markdown typography.
+[Documentation](https://lint.chengpeiquan.com/) · [Quick start](https://lint.chengpeiquan.com/guide/) · [Rule reference](https://lint.chengpeiquan.com/rules/) · [Vite+](https://lint.chengpeiquan.com/guide/vite-plus/)
+
+Check and format JavaScript and TypeScript, sort JSON and JSONC keys in natural order, and fix Chinese typography in Markdown.
 
 ```sh
 npm install -D @bassist/lint
 npx basslint
 ```
 
-Run `npx basslint --fix` to apply fixes, or pass paths such as `npx basslint src README.md` to check specific files.
+Pass paths to check selected files, e.g. `npx basslint src README.md`. Add `--fix` to write changes.
 
-Using Vite+? Install [@bassist/lint-vite-plus](./packages/lint-vite-plus/README.md) for shared presets and structure rules in `vp check`.
+[CLI options](https://lint.chengpeiquan.com/guide/cli/) · [Editor setup](https://lint.chengpeiquan.com/guide/editor/) · [Presets](https://lint.chengpeiquan.com/guide/presets/) · [Tailwind CSS](https://lint.chengpeiquan.com/guide/tailwindcss/)
 
-[CLI and configuration](./packages/lint/README.md) · [Project structure](./packages/lint/README.md#project-structure-rules) · [Tailwind CSS](./packages/lint/README.md#tailwind-css-checks-and-sorting-opt-in) · [Changelog](./packages/lint/CHANGELOG.md)
-
-[Readability: early returns](./packages/lint/README.md#readability) · [MIT](./LICENSE)
+[MIT](./LICENSE)

@@ -1,0 +1,5 @@
+.next/
+.blackwork/
+out/
+next-env.d.ts
+*.tsbuildinfo

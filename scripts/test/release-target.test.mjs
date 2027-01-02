@@ -36,7 +36,6 @@ void test('only shared runtime files affect both release histories', () => {
   for (const file of [
     'crates/basslint/src/json.rs',
     'packages/lint/bin/basslint.mjs',
-    'packages/lint/presets/tailwindcss.mjs',
   ]) {
     assert.ok(matches(standalone, file))
     assert.ok(!matches(integration, file))

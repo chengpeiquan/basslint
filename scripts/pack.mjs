@@ -51,6 +51,10 @@ const vitePlusManifest = () => {
     files: [...vitePlus.files, ...sharedFiles],
     imports: {
       '#shared/plugin': './plugins/index.mjs',
+      '#shared/tailwindcss': {
+        types: './presets/tailwindcss.d.ts',
+        default: './presets/tailwindcss.mjs',
+      },
       '#shared/*': './presets/*.json',
     },
   }
@@ -71,6 +75,7 @@ const nativeManifest = (platformId, source) => {
     name,
     version,
     description: `Native JSON and Markdown checker for @bassist/lint (${platformId}).`,
+    homepage: pkg.homepage,
     license: pkg.license,
     repository: { type: 'git', url: pkg.repository.url },
     os: [os],

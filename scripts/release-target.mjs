@@ -8,6 +8,8 @@ export const sharedFiles = [
   'presets/structure.json',
   'presets/oxlint.json',
   'presets/oxfmt.json',
+  'presets/tailwindcss.mjs',
+  'presets/tailwindcss.d.ts',
 ]
 
 export const releaseTarget = (target, input) => {

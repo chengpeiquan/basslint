@@ -1,0 +1,128 @@
+---
+title: "Tailwind CSS"
+description: "使用 Oxlint 检查类名，用 Oxfmt 排序。"
+---
+
+在应用中安装 Tailwind CSS。两个 Basslint 包都包含 `eslint-plugin-better-tailwindcss`，按需导入 `/tailwindcss` 启用检查和排序。根据应用使用的版本选择一个入口：
+
+| Tailwind CSS | `tailwindcss()` 参数 | Oxfmt 排序依据 |
+| --- | --- | --- |
+| 3.x（从 3.3.0 起） | `tailwindConfig: './tailwind.config.ts'`，也支持 JS | `sortTailwindcss.config` |
+| 4.x（从 4.1.17 起） | `entryPoint: './src/styles/globals.css'` | `sortTailwindcss.stylesheet` |
+
+v3 会加载配置中的主题、预设和插件。v4 请传入包含 `@import 'tailwindcss'` 和项目主题的完整 CSS 入口。只传入组件库的主题文件时，`text-sm` 等内置类名可能被误报。
+
+## 独立 CLI
+
+使用 Node.js 22.18 或更高版本时，在项目根目录创建 `tailwind.lint.mts`，供两个工具共用：
+
+```js
+import { tailwindcss } from '@bassist/lint/tailwindcss'
+
+export default tailwindcss({
+  cwd: import.meta.dirname,
+  entryPoint: './src/styles/globals.css',
+  whitelist: ['app-shell'],
+})
+```
+
+将 `tw.oxlint` 和 `tw.oxfmt` 分别合并到两个工具的配置中：
+
+```js
+// oxlint.config.mts
+import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default {
+  ...preset,
+  ...structure,
+  ...tw.oxlint,
+  jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins],
+  rules: { ...preset.rules, ...structure.rules, ...tw.oxlint.rules },
+}
+```
+
+```js
+// oxfmt.config.mts
+import preset from '@bassist/lint/oxfmt' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default { ...preset, ...tw.oxfmt }
+```
+
+追加业务 `rules` 时先展开 `tw.oxlint.rules`，否则后面的 `rules` 对象会覆盖 Tailwind 预设：
+
+```js
+rules: { ...tw.oxlint.rules, 'typescript/no-floating-promises': 'error' }
+```
+
+如果项目已有 `settings`，请将其与 `tw.oxlint.settings` 合并。Vite+ 中同样传入 `createLintConfig({ ...tw.oxlint, rules: { ...tw.oxlint.rules } })` 和 `createFmtConfig(tw.oxfmt)`。
+
+## Vite+
+
+在 `vite.config.ts` 中使用同一套参数。以下示例适用于 v3：
+
+```ts
+import { defineConfig } from 'vite-plus'
+import { createFmtConfig, createLintConfig } from '@bassist/lint-vite-plus'
+import { tailwindcss } from '@bassist/lint-vite-plus/tailwindcss'
+
+const tw = tailwindcss({
+  cwd: import.meta.dirname,
+  tailwindConfig: './tailwind.config.ts',
+  whitelist: ['app.badge', /^swiper-/],
+})
+
+export default defineConfig({
+  lint: createLintConfig(tw.oxlint),
+  fmt: createFmtConfig(tw.oxfmt),
+})
+```
+
+运行 `vp check` 或 `basslint`，加上 `--fix` 应用修复。Oxlint 检查未知类名、重复类名、冲突和不完整的拼接，v4 还检查废弃和非规范写法。Oxfmt 负责排序和空白处理，默认识别 `cn`、`clsx` 和 `cva`。
+
+两个版本都默认启用 `better-tailwindcss/no-conflicting-classes`。v3 由 Basslint 检查同一静态字符串中作用域、重要性和 CSS 属性集合相同的工具类。例如 `flex grid` 和 `hover:p-2 hover:p-4` 会报错，`flex md:grid`、`p-4 px-2` 和 `cn(active ? 'flex' : 'hidden')` 可以共存。冲突需要手动选择保留的类名。v4 使用上游规则。
+
+## 自定义类名和函数
+
+```ts
+const tw = tailwindcss({
+  entryPoint: './src/styles/globals.css',
+  whitelist: ['app.badge', /^icon-/],
+  functions: ['combine'],
+  selectors: [
+    { kind: 'attribute', name: '^wrapperClassName$', match: [{ type: 'strings' }] },
+  ],
+  detectComponentClasses: true,
+})
+```
+
+- `whitelist` 只跳过未知类名检查。字符串精确匹配整个类名，`app.badge` 不匹配 `appXbadge` 或 `hover:app.badge`。正则表达式不能带标志。
+- `functions` 按名称追加检查和排序函数。`selectors` 扩展 Oxlint 的默认匹配位置，不改变排序。`tsconfig` 可指定解析路径别名的配置文件。
+- `detectComponentClasses` 仅适用于 v4，默认关闭。开启后沿 CSS 入口的导入关系解析 `@layer components`。普通 CSS 类名可加入白名单。
+
+## Monorepo 和扫描范围
+
+`cwd` 默认为进程工作目录。入口相对路径按 `cwd` 解析。预设优先从入口文件所在目录解析 Tailwind CSS，因此可以在根配置指向带自己依赖的子应用；都找不到或版本不匹配时会报告错误。建议每个应用单独配置，并用 `import.meta.dirname` 或 `new URL('./apps/admin/', import.meta.url)` 结合 `fileURLToPath()` 锚定应用。应用自己安装 Tailwind，不依赖根目录重复声明。
+
+预设不递归搜索仓库中的 CSS。Tailwind 的 `content` 和 `@source` 控制构建时的候选类名来源，白名单不会生成样式。用 `basslint src` 或 `vp check src` 限定待检查的源码，另行排除嵌套工作树、临时工程和生成目录。
+
+## 从 eslint-plugin-tailwindcss 迁移
+
+移除旧插件注册和 `tailwindcss/*` 规则，将 `config` 改为 `tailwindConfig`，将 `callees` 中的自定义函数移到 `functions`。删除 `cssFiles` 和 `cssFilesRefreshRate`，将原正则字符串改为显式正则，例如 `'swiper-.*'` 改为 `/^swiper-.*$/`。
+
+`whitelist` 只控制未知类名，完整类名需要精确匹配；`hover:animate-in` 不会自动套用 `animate-in` 条目。按需补充带变体前缀的模式，不需要保留旧 `cssFiles`。
+
+将配置和行内豁免中的 `tailwindcss/no-custom-classname` 改为 `better-tailwindcss/no-unknown-classes`，`tailwindcss/no-contradicting-classname` 改为 `better-tailwindcss/no-conflicting-classes`，`classnames-order` 交给 Oxfmt。确认其他配置不再引用旧插件后即可卸载。
+
+<details className="version-note">
+<summary>版本要求</summary>
+
+@bassist/lint 从 0.2.0 起支持 Tailwind CSS v4 和精确类名白名单，0.4.0 起支持 v3、正则白名单、自定义函数和选择器。
+
+@bassist/lint-vite-plus 从 0.2.0 起支持以上功能。
+
+在支持原生加载 TypeScript 的 Node.js 上，Tailwind CSS 3.3.0 可能无法识别默认导出的自定义主题。建议使用 3.3.1 或更高的 3.x 版本，或使用 `module.exports` 导出 `.cjs` 配置。
+
+</details>

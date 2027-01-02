@@ -355,7 +355,7 @@ void test('loads Tailwind checks and sorting without a project-level lint plugin
     }
   } else {
     const { tailwindcss } = await import('@bassist/lint/tailwindcss')
-    const { oxlint, oxfmt } = tailwindcss(options)
+    const { oxlint, oxfmt } = tailwindcss({ ...options, cwd: project.cwd })
     project.write('.oxlintrc.json', JSON.stringify(oxlint))
     project.write('.oxfmtrc.json', JSON.stringify(oxfmt))
   }
@@ -851,6 +851,55 @@ void test('content-only skips Oxc and keeps native path, ignore and fix semantic
   assert.equal(project.read('dup.json'), '{"a":1,"a":2}')
   assert.equal(run('--type-aware').code, 2)
   assert.equal(run('missing.md').code, 2)
+})
+
+void test('adds compiler diagnostics only on request and honors type overrides', (context) => {
+  const project = fixture(context)
+  project.write(
+    'tsconfig.json',
+    '{"compilerOptions":{"strict":true,"target":"ES2022"}}',
+  )
+  project.write(
+    'main.ts',
+    'export const count: number = "wrong";\nPromise.resolve(42);\n',
+  )
+  project.write('.oxfmtrc.json', '{"semi":true}')
+  const config = (enabled) =>
+    project.write(
+      '.oxlintrc.json',
+      JSON.stringify({
+        options: { typeAware: enabled, typeCheck: enabled },
+        plugins: ['typescript'],
+        rules: { 'typescript/no-floating-promises': 'error' },
+      }),
+    )
+  config(false)
+  const baseline = project.run('main.ts')
+  assert.equal(baseline.code, 0, baseline.output)
+  const aware = project.run('--type-aware', 'main.ts')
+  assert.match(aware.output, /no-floating-promises/)
+  assert.doesNotMatch(aware.output, /TS2322/)
+  const check = project.run('--type-check', 'main.ts')
+  assert.equal(check.code, 1, check.output)
+  assert.match(check.output, /TS2322/)
+  assert.match(check.output, /no-floating-promises/)
+  config(true)
+  assert.match(project.run('main.ts').output, /TS2322/)
+  const disabled = project.run('--no-type-aware', 'main.ts')
+  assert.equal(disabled.code, 0, disabled.output)
+  project.write('main.ts', 'export const count: number = 42;\n')
+  const valid = project.run('--type-aware', '--type-check', 'main.ts')
+  assert.equal(valid.code, 0, valid.output)
+})
+
+void test('documents --type-check and rejects conflicting modes', (context) => {
+  const project = fixture(context)
+  assert.match(project.run('--help').output, /--type-check/)
+  for (const flag of ['--no-type-aware', '--content-only']) {
+    const invalid = project.run('--type-check', flag)
+    assert.equal(invalid.code, 2, invalid.output)
+    assert.ok(invalid.output.includes(flag), invalid.output)
+  }
 })
 
 void test('uses JavaScript project configs for lint, type-aware overrides and format', (context) => {

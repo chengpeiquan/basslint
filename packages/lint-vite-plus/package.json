@@ -6,43 +6,69 @@
   "keywords": [
     "bassist",
     "basslint",
+    "formatter",
+    "lint",
     "lint-vite-plus",
-    "vite-plus",
-    "vite-plus-config",
-    "oxlint",
-    "oxlint-config",
     "oxfmt",
     "oxfmt-config",
-    "lint",
-    "formatter",
-    "typescript"
+    "oxlint",
+    "oxlint-config",
+    "typescript",
+    "vite-plus",
+    "vite-plus-config"
   ],
+  "homepage": "https://lint.chengpeiquan.com/guide/vite-plus/",
+  "bugs": {
+    "url": "https://github.com/chengpeiquan/basslint/issues"
+  },
   "license": "MIT",
+  "author": "chengpeiquan <chengpeiquan@chengpeiquan.com>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/chengpeiquan/basslint.git",
     "directory": "packages/lint-vite-plus"
   },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "llms.txt",
+    "plugin.mjs",
+    "tailwindcss.mjs",
+    "tailwindcss.d.ts",
+    "README.zh-CN.md"
+  ],
   "type": "module",
-  "files": ["index.mjs", "index.d.ts", "llms.txt", "plugin.mjs", "README.zh-CN.md"],
+  "imports": {
+    "#shared/*": "@bassist/lint/*"
+  },
   "exports": {
     ".": {
       "types": "./index.d.ts",
       "default": "./index.mjs"
     },
-    "./plugin": "./plugin.mjs"
-  },
-  "imports": {
-    "#shared/*": "@bassist/lint/*"
+    "./plugin": "./plugin.mjs",
+    "./tailwindcss": {
+      "types": "./tailwindcss.d.ts",
+      "default": "./tailwindcss.mjs"
+    }
   },
   "dependencies": {
-    "js-tokens": "9.0.1"
-  },
-  "peerDependencies": {
-    "vite-plus": "^1.11.1"
+    "eslint-plugin-better-tailwindcss": "4.10.0",
+    "js-tokens": "9.0.1",
+    "semver": "7.8.6"
   },
   "devDependencies": {
     "@bassist/lint": "workspace:*",
+    "tailwindcss": "4.3.3",
     "vite-plus": "1.11.1"
+  },
+  "peerDependencies": {
+    "tailwindcss": "^3.3.0 || ^4.1.17",
+    "vite-plus": "^1.11.1"
+  },
+  "peerDependenciesMeta": {
+    "tailwindcss": {
+      "optional": true
+    }
   }
 }

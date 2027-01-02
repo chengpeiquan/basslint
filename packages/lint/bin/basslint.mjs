@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { delimiter, dirname, extname, resolve } from 'node:path'
+import { dirname, extname, resolve } from 'node:path'
 import { nativeChecker } from './native.mjs'
 import { parseArgs } from 'node:util'
 import { convertPathToPattern, globby } from 'globby'
@@ -24,20 +24,27 @@ const extensions = [
   ...contentExtensions,
 ]
 
-const run = (command, args) => {
-  const env = { ...process.env }
-  if (command === process.execPath && args[0] === toolEntry('oxlint')) {
-    const backend = createRequire(
-      require.resolve('oxlint-tsgolint/package.json'),
-    )
-    const executable = `tsgolint${process.platform === 'win32' ? '.exe' : ''}`
-    const specifier = `@oxlint-tsgolint/${process.platform}-${process.arch}/${executable}`
-    try {
-      env.PATH = [dirname(backend.resolve(specifier)), env.PATH].join(delimiter)
-    } catch (error) {
-      if (error.code !== 'MODULE_NOT_FOUND') throw error
+const lintBackend = () => {
+  const manifest = require.resolve('tsrs/package.json')
+  const directory = dirname(manifest)
+  const name = 'tsrs-lint'
+  if (process.platform !== 'win32')
+    return resolve(directory, require(manifest).bin[name])
+  for (const bin of [
+    resolve(import.meta.dirname, '../node_modules/.bin'),
+    resolve(directory, '../.bin'),
+  ]) {
+    for (const extension of ['exe', 'cmd']) {
+      const shim = resolve(bin, `${name}.${extension}`)
+      if (existsSync(shim)) return shim
     }
   }
+  throw new Error(
+    'Missing tsrs-lint launcher. Reinstall @bassist/lint with binary links enabled.',
+  )
+}
+
+const run = (command, args, env = process.env) => {
   const result = spawnSync(command, args, { stdio: 'inherit', env })
   if (result.error) throw result.error
   return result.status ?? 1
@@ -65,20 +72,24 @@ const configArgs = (tool) => {
   return /\.[cm]?js$/.test(config) ? ['-c', resolve(config)] : []
 }
 
-const oxc = (tool, options, files) => {
-  return run(process.execPath, [
-    toolEntry(tool),
-    ...configArgs(tool),
-    ...options,
-    ...files,
-  ])
+const oxc = (tool, options, files, config = configArgs(tool)) => {
+  const env =
+    tool === 'oxlint'
+      ? { ...process.env, OXLINT_TSGOLINT_PATH: lintBackend() }
+      : process.env
+  return run(
+    process.execPath,
+    [toolEntry(tool), ...config, ...options, ...files],
+    env,
+  )
 }
 
 const lintScripts = (files, flags) => {
   const args = flags.fix ? ['--fix'] : []
   const lint = () => oxc('oxlint', args, files)
-  if (flags['type-aware']) {
+  if (flags['type-aware'] || flags['type-check']) {
     args.push('--type-aware')
+    if (flags['type-check']) args.push('--type-check')
     return lint()
   }
   const auto =
@@ -107,13 +118,7 @@ const lintScripts = (files, flags) => {
         : `import base from './${config}'; export default { ...base, options: { ...base.options, ...${JSON.stringify(override)} } }`
       writeFileSync(path, contents, { flag: 'wx', mode: 0o600 })
       try {
-        return run(process.execPath, [
-          toolEntry('oxlint'),
-          '-c',
-          path,
-          ...args,
-          ...files,
-        ])
+        return oxc('oxlint', args, files, ['-c', path])
       } finally {
         unlinkSync(path)
       }
@@ -131,20 +136,29 @@ const main = async () => {
       fix: { type: 'boolean' },
       'content-only': { type: 'boolean' },
       'type-aware': { type: 'boolean' },
+      'type-check': { type: 'boolean' },
       'no-type-aware': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
   if (values.help) {
     console.log(
-      'Usage: basslint [--fix] [--content-only | --type-aware | --no-type-aware] [file or directory ...]',
+      'Usage: basslint [--fix] [--content-only | --type-aware | --type-check | --no-type-aware] [file or directory ...]\n' +
+        '  --type-check  Include TypeScript diagnostics and enable type-aware linting.',
     )
     return 0
   }
   if (values['type-aware'] && values['no-type-aware'])
     throw new Error('Choose either --type-aware or --no-type-aware')
+  if (values['type-check'] && values['no-type-aware'])
+    throw new Error(
+      '--type-check requires type-aware linting; remove --no-type-aware',
+    )
   const contentOnly = values['content-only']
-  if (contentOnly && (values['type-aware'] || values['no-type-aware']))
+  if (
+    contentOnly &&
+    (values['type-aware'] || values['no-type-aware'] || values['type-check'])
+  )
     throw new Error('--content-only cannot be combined with type-aware flags')
   const selected = contentOnly ? contentExtensions : extensions
   const patterns = (positionals.length ? positionals : ['.']).map((input) => {

@@ -1,0 +1,128 @@
+---
+title: "Tailwind CSS"
+description: "Check class names with Oxlint and sort them with Oxfmt."
+---
+
+Install Tailwind CSS in your app. Both Basslint packages include `eslint-plugin-better-tailwindcss`. Import `/tailwindcss` to opt into checks and sorting. Choose one entry for your installed version:
+
+| Tailwind CSS | `tailwindcss()` option | Oxfmt sorting option |
+| --- | --- | --- |
+| 3.x from 3.3.0 | `tailwindConfig: './tailwind.config.ts'` (JS also supported) | `sortTailwindcss.config` |
+| 4.x from 4.1.17 | `entryPoint: './src/styles/globals.css'` | `sortTailwindcss.stylesheet` |
+
+For v3, the configuration supplies your theme, presets and plugins. For v4, use the complete CSS entry point with `@import 'tailwindcss'` and your project theme. A theme fragment alone can cause false positives for built-in classes like `text-sm`.
+
+## Standalone CLI
+
+On Node.js 22.18 or later, create `tailwind.lint.mts` in the project root to share the settings between both tools:
+
+```js
+import { tailwindcss } from '@bassist/lint/tailwindcss'
+
+export default tailwindcss({
+  cwd: import.meta.dirname,
+  entryPoint: './src/styles/globals.css',
+  whitelist: ['app-shell'],
+})
+```
+
+Merge `tw.oxlint` and `tw.oxfmt` into the respective configurations:
+
+```js
+// oxlint.config.mts
+import preset from '@bassist/lint/oxlint' with { type: 'json' }
+import structure from '@bassist/lint/structure' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default {
+  ...preset,
+  ...structure,
+  ...tw.oxlint,
+  jsPlugins: [...structure.jsPlugins, ...tw.oxlint.jsPlugins],
+  rules: { ...preset.rules, ...structure.rules, ...tw.oxlint.rules },
+}
+```
+
+```js
+// oxfmt.config.mts
+import preset from '@bassist/lint/oxfmt' with { type: 'json' }
+import tw from './tailwind.lint.mts'
+
+export default { ...preset, ...tw.oxfmt }
+```
+
+Spread `tw.oxlint.rules` before adding project rules. Writing a later `rules` object without it replaces all Tailwind rules:
+
+```js
+rules: { ...tw.oxlint.rules, 'typescript/no-floating-promises': 'error' }
+```
+
+If your project already defines `settings`, merge them with `tw.oxlint.settings`. In Vite+, pass `createLintConfig({ ...tw.oxlint, rules: { ...tw.oxlint.rules } })` and `createFmtConfig(tw.oxfmt)`.
+
+## Vite+
+
+Use the same options in `vite.config.ts`. This example targets v3:
+
+```ts
+import { defineConfig } from 'vite-plus'
+import { createFmtConfig, createLintConfig } from '@bassist/lint-vite-plus'
+import { tailwindcss } from '@bassist/lint-vite-plus/tailwindcss'
+
+const tw = tailwindcss({
+  cwd: import.meta.dirname,
+  tailwindConfig: './tailwind.config.ts',
+  whitelist: ['app.badge', /^swiper-/],
+})
+
+export default defineConfig({
+  lint: createLintConfig(tw.oxlint),
+  fmt: createFmtConfig(tw.oxfmt),
+})
+```
+
+Run `vp check` or `basslint`. Append `--fix` to apply fixes. Oxlint checks unknown, duplicate and conflicting classes and incomplete concatenations. On v4 it also checks deprecated utilities and canonical forms. Oxfmt handles order and whitespace, including `cn`, `clsx` and `cva` calls by default.
+
+Both versions enable `better-tailwindcss/no-conflicting-classes` by default. On v3, Basslint compares utilities in the same static string with matching scopes, importance and CSS property sets. It reports `flex grid` and `hover:p-2 hover:p-4`, but allows `flex md:grid`, `p-4 px-2` and `cn(active ? 'flex' : 'hidden')`. Choose which class to keep manually. On v4 the upstream rule handles conflicts.
+
+## Custom classes and functions
+
+```ts
+const tw = tailwindcss({
+  entryPoint: './src/styles/globals.css',
+  whitelist: ['app.badge', /^icon-/],
+  functions: ['combine'],
+  selectors: [
+    { kind: 'attribute', name: '^wrapperClassName$', match: [{ type: 'strings' }] },
+  ],
+  detectComponentClasses: true,
+})
+```
+
+- `whitelist` only skips unknown-class diagnostics. Strings match the entire class: `app.badge` does not match `appXbadge` or `hover:app.badge`. Use regular expressions without flags for patterns.
+- `functions` adds exact names for both checks and sorting. `selectors` extends Oxlint's default matches only. Set `tsconfig` to resolve path aliases in the linter.
+- `detectComponentClasses` is off by default. Enable it on v4 to inspect `@layer components` along the CSS import graph. Allow ordinary CSS classes explicitly.
+
+## Monorepos and scan boundaries
+
+`cwd` defaults to the process working directory and is the base for relative entry paths. The preset looks for Tailwind CSS first from the entry file's directory, so a root config can point at an app with its own dependencies. It reports missing packages or incompatible versions, and apps do not need a duplicate declaration at the workspace root. You can configure apps separately using `import.meta.dirname` or `fileURLToPath(new URL('./apps/admin/', import.meta.url))`.
+
+The preset does not recursively search the repository for CSS. Tailwind's `content` and `@source` control build inputs. Allowing a class does not generate CSS. Limit source files with `basslint src` or `vp check src` and exclude nested worktrees, temporary projects and generated output separately.
+
+## Migrating from eslint-plugin-tailwindcss
+
+Remove the old plugin registration and `tailwindcss/*` rules. Replace `config` with `tailwindConfig`, move custom `callees` to `functions`, and remove `cssFiles` and `cssFilesRefreshRate`. Convert pattern strings such as `'swiper-.*'` to explicit regular expressions such as `/^swiper-.*$/`.
+
+`whitelist` affects unknown classes only and matches complete class names. `hover:animate-in` does not inherit the `animate-in` entry; add a pattern for the variant when needed. There is no `cssFiles` replacement.
+
+In configuration and inline suppressions, replace `tailwindcss/no-custom-classname` with `better-tailwindcss/no-unknown-classes` and `tailwindcss/no-contradicting-classname` with `better-tailwindcss/no-conflicting-classes`. Oxfmt replaces `classnames-order`. Uninstall the old plugin once no other configuration uses it.
+
+<details className="version-note">
+<summary>Version requirements</summary>
+
+@bassist/lint added Tailwind CSS v4 and exact class matching in 0.2.0. Version 0.4.0 added v3, regular expressions, custom functions and selectors.
+
+@bassist/lint-vite-plus supports all of these features starting with 0.2.0.
+
+On Node.js versions with native TypeScript loading, Tailwind CSS 3.3.0 may miss a custom theme in a default export. Use 3.3.1 or later in the 3.x series, or export the configuration with `module.exports` in a `.cjs` file.
+
+</details>

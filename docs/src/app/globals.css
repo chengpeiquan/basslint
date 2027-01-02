@@ -1,0 +1,385 @@
+@import 'tailwindcss';
+@import 'blackwork/tailwind.css';
+@import '@blackwork/docs/tailwind.css';
+@plugin '@tailwindcss/typography';
+@custom-variant dark (&:where(.dark, .dark *));
+
+.showcase-tree {
+  --row: 1.75rem;
+
+  & > .grid {
+    min-height: calc(var(--after-count) * var(--row) + 1.5rem);
+  }
+
+  & ul {
+    height: calc(var(--before-count) * var(--row));
+    align-self: start;
+  }
+
+  & li {
+    height: var(--row);
+    transform: translateY(calc(var(--before-index) * 100%));
+  }
+
+  & .tree-folder {
+    opacity: 0;
+  }
+
+  & p {
+    margin-top: calc(var(--before-count) * var(--row) + 1.5rem);
+  }
+
+  &[data-state='after'] {
+    & ul {
+      height: calc(var(--after-count) * var(--row));
+    }
+
+    & li {
+      transform: translateY(calc(var(--after-index) * 100%));
+    }
+
+    & .tree-nested {
+      padding-left: 2.25rem;
+      background-color: transparent;
+    }
+
+    & .tree-folder {
+      opacity: 1;
+    }
+
+    & p {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}
+
+.showcase-markdown p span {
+  display: inline-block;
+  width: 0.28em;
+  height: 1em;
+  vertical-align: -0.12em;
+}
+
+.showcase-markdown[data-state='before'] p:not(.invisible) span {
+  width: 0;
+  background-color: color-mix(
+    in srgb,
+    var(--color-emerald-500) 35%,
+    transparent
+  );
+}
+
+:root {
+  --diff-add-bg: rgba(46, 160, 67, 0.12);
+  --diff-add-gutter-bg: rgba(46, 160, 67, 0.22);
+  --diff-add-word-bg: rgba(46, 160, 67, 0.32);
+  --diff-add-fg: #1a7f37;
+  --diff-del-bg: rgba(248, 81, 73, 0.12);
+  --diff-del-gutter-bg: rgba(248, 81, 73, 0.22);
+  --diff-del-word-bg: rgba(248, 81, 73, 0.32);
+  --diff-del-fg: #cf222e;
+  --json-key: #0550ae;
+  --json-string: #953800;
+  --json-punct: #6e7781;
+}
+
+.dark {
+  --diff-add-bg: rgba(46, 160, 67, 0.15);
+  --diff-add-gutter-bg: rgba(46, 160, 67, 0.26);
+  --diff-add-word-bg: rgba(46, 160, 67, 0.42);
+  --diff-add-fg: #3fb950;
+  --diff-del-bg: rgba(248, 81, 73, 0.15);
+  --diff-del-gutter-bg: rgba(248, 81, 73, 0.26);
+  --diff-del-word-bg: rgba(248, 81, 73, 0.42);
+  --diff-del-fg: #f85149;
+  --json-key: #9cdcfe;
+  --json-string: #ce9178;
+  --json-punct: #8b949e;
+}
+
+@media (width >= 64rem) {
+  .showcase-json {
+    & .diff-card {
+      grid-row: 1 / 3;
+    }
+
+    & .diff-lines {
+      font-size: clamp(11px, 1.45svh, 13px);
+      line-height: clamp(15px, 1.9svh, 20px);
+    }
+
+    & .diff-summary {
+      grid-column: 2;
+      align-self: center;
+    }
+
+    &:first-child .diff-card {
+      grid-column: 1;
+      align-self: start;
+      margin-bottom: 2rem;
+    }
+
+    &:last-child .diff-card {
+      grid-column: 3;
+      align-self: end;
+    }
+
+    &:last-child .diff-summary {
+      text-align: right;
+    }
+  }
+}
+
+.showcase-json {
+  & .diff-line[data-diff='add'] {
+    background-color: var(--diff-add-bg);
+  }
+
+  & .diff-line[data-diff='add'] .diff-gutter {
+    background-color: var(--diff-add-gutter-bg);
+    color: var(--diff-add-fg);
+  }
+
+  & .diff-line[data-diff='add'] .diff-word {
+    background-color: var(--diff-add-word-bg);
+  }
+
+  & .diff-line[data-diff='del'] {
+    background-color: var(--diff-del-bg);
+  }
+
+  & .diff-line[data-diff='del'] .diff-gutter {
+    background-color: var(--diff-del-gutter-bg);
+    color: var(--diff-del-fg);
+  }
+
+  & .diff-line[data-diff='del'] .diff-word {
+    background-color: var(--diff-del-word-bg);
+  }
+
+  & .diff-stat-add {
+    color: var(--diff-add-fg);
+  }
+
+  & .diff-stat-del {
+    color: var(--diff-del-fg);
+  }
+
+  & .diff-block-add {
+    background-color: var(--diff-add-fg);
+  }
+
+  & .diff-block-del {
+    background-color: var(--diff-del-fg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .showcase-tree {
+    & ul {
+      transition: height 840ms ease-out;
+    }
+
+    & li {
+      transition: 450ms ease-out;
+      transition-property: transform, padding-left, background-color;
+      transition-delay: calc(var(--after-index) * 30ms);
+    }
+
+    &[data-state='after'] li:not(.tree-folder) {
+      transition-delay: calc(
+        (var(--after-count) - var(--after-index) - 1) * 30ms
+      );
+    }
+
+    & .tree-folder {
+      transition: opacity 120ms ease-out;
+    }
+
+    &[data-state='after'] .tree-folder {
+      transition-delay: calc(
+        420ms + (var(--after-count) - var(--after-index) - 1) * 30ms
+      );
+    }
+
+    & p {
+      transition: opacity 150ms 690ms;
+    }
+
+    &[data-state='after'] p {
+      transition-delay: 0ms;
+    }
+  }
+
+  .showcase-markdown p:not(.invisible) span {
+    transition: width 300ms;
+  }
+
+  .showcase-markdown[data-state='after'] p:not(.invisible) span {
+    transition-property: width, background-color;
+    transition-duration: 300ms, 600ms;
+    transition-delay: var(--delay);
+  }
+
+  .showcase-json[data-state='before'] .diff-line,
+  .showcase-json[data-state='before'] .diff-gutter,
+  .showcase-json[data-state='before'] .diff-word {
+    background-color: transparent;
+  }
+
+  .showcase-json[data-state='after'] .diff-line,
+  .showcase-json[data-state='after'] .diff-gutter,
+  .showcase-json[data-state='after'] .diff-word {
+    transition: background-color 200ms ease-out var(--delay);
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  article :is(h2, h3, h4)[id] {
+    scroll-margin-top: 6rem;
+  }
+
+  article :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+
+  article .version-note {
+    @apply mt-8 text-sm leading-6 text-muted-foreground;
+    overflow-wrap: anywhere;
+
+    & > summary {
+      @apply w-fit cursor-pointer py-1 hover:text-foreground;
+    }
+
+    & > p {
+      @apply mt-2 mb-0;
+    }
+  }
+
+  main[data-docs-region='home-shell'] {
+    position: relative;
+    overflow-x: clip;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* @blackwork/docs 0.9.1: DefaultHomeShell places the badge, copy and actions before homePreview. */
+@media (width < 80rem) {
+  a[href='#']:has(+ main[data-docs-region='home-shell']) {
+    max-width: 1.5rem;
+    translate: 20px 0;
+    border: none;
+    box-shadow: none;
+  }
+}
+
+section[data-docs-region='home-hero'] {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  align-items: flex-start;
+  text-align: left;
+  row-gap: 1.5rem;
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -2.5rem calc(50% - 50vw) 0;
+    max-height: 44rem;
+    background: radial-gradient(currentColor 0.8px, transparent 1px) center /
+      20px 20px;
+    opacity: 0.12;
+    mask-image: linear-gradient(black, transparent);
+    pointer-events: none;
+  }
+
+  & > * {
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 1;
+  }
+
+  & > :has(> h1) {
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  & h1 {
+    font-size: clamp(2.5rem, 6vw, 3.5rem);
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+  }
+
+  & h1:lang(zh) {
+    max-width: 7em;
+    font-size: min(10vw, 3.5rem);
+    text-wrap: balance;
+  }
+
+  & > :has(> [data-slot='button']) {
+    display: none;
+  }
+
+  & [data-home-slot='actions'] {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  @media (width < 60rem) {
+    & h1 + p {
+      max-width: 36em;
+    }
+  }
+
+  @media (width >= 60rem) {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    column-gap: clamp(2rem, 4vw, 4rem);
+    justify-items: start;
+
+    &::before {
+      grid-area: 1 / 1 / 5 / -1;
+      bottom: -5rem;
+    }
+
+    & h1,
+    & h1:lang(zh) {
+      font-size: clamp(2.75rem, 4.4vw, 4rem);
+    }
+
+    & [data-home-slot='showcase'] {
+      display: contents;
+    }
+
+    & [data-home-slot='actions'] {
+      grid-column: 1;
+    }
+
+    & [data-home-slot='install'] {
+      grid-column: 1;
+    }
+
+    & [data-home-slot='visual'] {
+      grid-area: 1 / 2 / 6 / 3;
+    }
+
+    & [data-home-slot='sections'] {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (width < 40rem) {
+    padding-top: 0;
+    row-gap: 1.25rem;
+  }
+}

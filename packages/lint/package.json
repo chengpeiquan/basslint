@@ -3,8 +3,17 @@
   "version": "0.3.0",
   "private": true,
   "description": "One command for linting and formatting JavaScript, TypeScript, JSON, JSONC, and Markdown.",
-  "keywords": ["basslint", "oxlint", "oxfmt", "jsonc", "markdown"],
-  "homepage": "https://github.com/chengpeiquan/basslint",
+  "keywords": [
+    "basslint",
+    "jsonc",
+    "markdown",
+    "oxfmt",
+    "oxlint"
+  ],
+  "homepage": "https://lint.chengpeiquan.com/",
+  "bugs": {
+    "url": "https://github.com/chengpeiquan/basslint/issues"
+  },
   "license": "MIT",
   "author": "chengpeiquan <chengpeiquan@chengpeiquan.com>",
   "repository": {
@@ -12,16 +21,16 @@
     "url": "git+https://github.com/chengpeiquan/basslint.git",
     "directory": "packages/lint"
   },
-  "type": "module",
+  "bin": {
+    "basslint": "./bin/basslint.mjs"
+  },
   "files": [
     "bin",
     "llms.txt",
     "plugins",
     "presets"
   ],
-  "engines": {
-    "node": "^20.19.0 || >=22.12.0"
-  },
+  "type": "module",
   "exports": {
     "./oxlint": {
       "types": "./presets/oxlint.d.ts",
@@ -49,25 +58,35 @@
       "default": "./presets/tailwindcss.mjs"
     }
   },
+  "scripts": {
+    "build": "pnpm run build:native && node scripts/build-structure-warn.mjs",
+    "build:native": "cargo build --locked --release --manifest-path ../../crates/basslint/Cargo.toml && node scripts/stage-native.mjs",
+    "prepack": "node scripts/build-structure-warn.mjs",
+    "test:native": "cargo test --locked --manifest-path ../../crates/basslint/Cargo.toml",
+    "test:cli": "pnpm run build:native && node --test test/cli.test.mjs test/tailwindcss.test.mjs"
+  },
   "dependencies": {
     "eslint-plugin-better-tailwindcss": "4.10.0",
     "globby": "16.2.4",
     "js-tokens": "9.0.1",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009"
+    "semver": "7.8.6",
+    "tsrs": "7.1.2"
   },
   "devDependencies": {
-    "tailwindcss": "4.3.3"
+    "tailwindcss": "4.3.3",
+    "tailwindcss-v3": "npm:tailwindcss@3.4.19"
   },
-  "bin": {
-    "basslint": "./bin/basslint.mjs"
+  "peerDependencies": {
+    "tailwindcss": "^3.3.0 || ^4.1.17"
   },
-  "scripts": {
-    "build": "pnpm run build:native && node scripts/build-structure-warn.mjs",
-    "build:native": "cargo build --locked --release --manifest-path ../../crates/basslint/Cargo.toml && node scripts/stage-native.mjs",
-    "prepack": "node scripts/build-structure-warn.mjs",
-    "test:native": "cargo test --locked --manifest-path ../../crates/basslint/Cargo.toml",
-    "test:cli": "pnpm run build:native && node --test test/cli.test.mjs"
+  "peerDependenciesMeta": {
+    "tailwindcss": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

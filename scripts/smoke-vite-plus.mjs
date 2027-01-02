@@ -75,6 +75,18 @@ try {
       readFileSync(join(root, 'package-lock.json'), 'utf8'),
     )
     const installed = Object.keys(lock.packages)
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { tailwindcss } from '@bassist/lint-vite-plus/tailwindcss'
+         import assert from 'node:assert/strict'
+         assert.equal(typeof tailwindcss, 'function')
+         assert.throws(() => tailwindcss({ tailwindConfig: './missing.js' }))`,
+      ],
+      { cwd: root, stdio: 'inherit' },
+    )
     for (const dependency of [
       'oxlint',
       'oxfmt',
@@ -169,6 +181,16 @@ createLintConfig({ readability: true, rules: { 'bassist/guard-clause-braces': ['
   assert.doesNotMatch(diagnostics, /types\.ts\(5,/u)
   assert.match(diagnostics, /types\.ts\(6,/u)
   rmSync(join(root, 'types.ts'))
+  if (archive) {
+    write(
+      'tailwind.ts',
+      `import { createLintConfig, createFmtConfig } from '@bassist/lint-vite-plus'
+import { tailwindcss } from '@bassist/lint-vite-plus/tailwindcss'
+const tw = tailwindcss({ tailwindConfig: './tailwind.config.ts', whitelist: [/^icon-/] })
+createLintConfig(tw.oxlint)
+createFmtConfig(tw.oxfmt)\n`,
+    )
+  }
   run('.', 'tsc', 0, '--noEmit')
   write('pnpm-workspace.yaml', 'packages: ["packages/*"]\n')
   write('packages/app/package.json', '{"name":"app","private":true}')

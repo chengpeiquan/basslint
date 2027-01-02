@@ -1,2 +1,7 @@
 packages:
+  - docs
   - packages/*
+minimumReleaseAgeExclude:
+  - '@blackwork/docs@0.9.1'
+  - '@blackwork/machine@0.3.1'
+  - blackwork@0.18.1

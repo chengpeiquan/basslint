@@ -1,0 +1,49 @@
+---
+title: "guard-clause-braces"
+description: "Expand long single-line early returns."
+---
+
+Keep consecutive short guards together. When a condition and its result fill a split editor pane, put the return value on a separate line.
+
+## Automatic fix
+
+```js title="Before"
+if (!value) return []
+if (fragments.length === 1) return toKeywordParts(value, keyword)
+```
+
+```js title="After npx basslint --fix"
+if (!value) return []
+if (fragments.length === 1) {
+  return toKeywordParts(value, keyword)
+}
+```
+
+## Configuration
+
+```js
+import readability from '@bassist/lint/readability' with { type: 'json' }
+
+export default {
+  ...readability,
+  rules: {
+    ...readability.rules,
+    'bassist/guard-clause-braces': ['error', { maxWidth: 60 }],
+  },
+}
+```
+
+## Width and exceptions
+
+`bassist/guard-clause-braces` checks unbraced single-line `if` and `else if` returns. It counts from the start of the physical line through the return statement, including indentation and an explicit semicolon, excluding trailing comments and later statements. Exactly 60 columns is allowed by default. Tabs advance to the next two-column stop. Common CJK and emoji graphemes count as two columns, ordinary letters as one. Font rendering may vary.
+
+Existing blocks stay intact. Line-sensitive directives such as `@ts-expect-error` can require a manual fix. The preset also enables native `curly: ['error', 'multi-line']` for general multiline control flow. Single-line `throw`, `break` and `continue` are outside the guard rule. Oxfmt handles final layout independently of `maxWidth`.
+
+[Combine with structure checks](/guide/presets/)
+
+<details className="version-note">
+<summary>Version requirements</summary>
+
+This rule is available from @bassist/lint 0.4.0 or @bassist/lint-vite-plus 0.2.0.
+
+</details>
