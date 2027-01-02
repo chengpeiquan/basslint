@@ -1,3 +1,7 @@
+# 0.4.1 (2027-01-02)
+
+- docs: align READMEs and package description with website positioning (baea669)
+
 # 0.4.0 (2027-01-02)
 
 - feat: unify Tailwind CSS presets, add tsrs type checking and launch the docs site (962fca8)
